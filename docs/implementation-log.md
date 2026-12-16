@@ -480,3 +480,12 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - Manual network-fees run (owner approved, live calls) at 20:18 UTC: exited OK in 6 s; `/v1/data-status` shows success at 20:18:06 UTC.
 - Backups: manual backups and the restore test passed (19:09–19:11 UTC, see M2 step 4).
 - Open: the scheduled backup at 06:30 UTC on 2026-12-17 (cron list + `railway logs` for `dump ok`, `upload ok`, `backup done`), and the scheduled network-fees runs from 21:05 UTC.
+
+## 2026-12-16 — M4 plan approved; M4 step 1: engine core (offline)
+
+- Plan: `docs/m4-plan.md`. Owner approved it with the recommended answers: rank by effective rate (R / B); reference rate within 2 h, fallback allowed with a label; stale and not-`ok` quotes excluded by default; M4a (direct) now, M4b (stablecoin routes) later; no storage of results.
+- New package `backend/internal/engine` (pure logic, no database, no clock). Exact math with `math/big` (standard library, no new dependency); output rounded half away from zero (rates and amounts 8 places, percent 4 places).
+- Per quote: effective rate, benchmark recipient, implied cost % and implied cost in the source currency. Ranking: effective rate, then recipient amount, then quote ID.
+- Exclusions with a reason: `currency_mismatch`, `quality_not_ok`, `stale`, `sender_total_unknown`, `invalid_amount`, `no_reference_rate`, `reference_out_of_window`. Flags: `stale`, `negative_cost`, `outlier` (|cost| > 20 %), `reference_fallback`.
+- Tests: 8 new (golden cases computed in Python decimal, not with the engine: no fee, fee on top, fee inside, FX spread, negative cost, outlier, design §9 example, exclusions, stale, reference problems, ranking with ties and the production US-IN example, determinism, decimal parsing). `go test ./...` passes; `go vet` and `gofmt` clean.
+- Check: the WU case 102.99 → 9,000 at F = 90 gives an implied cost of exactly 2.99 USD, the same as the fee. So the formula does not double-count.
