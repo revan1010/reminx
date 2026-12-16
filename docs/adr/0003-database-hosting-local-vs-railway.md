@@ -10,6 +10,7 @@
 - Laptop access: `railway connect postgres` (psql) or `--tunnel-only` (GUI). `DATABASE_URL` for local commands comes from `railway run` or `.env` (never committed).
 - The hourly cron services come at M1 step 5 / M2, after the remittance adapters work. Each one needs a separate approval when it is made.
 - Offline tests still use PGlite. `npm test` never connects to Railway.
+- Backups (2026-12-16): Railway backups need Pro. Own daily `pg_dump` to a Railway bucket, kept 14 days (`backup/README.md`).
 - The local Homebrew database `reminx` is no longer used. It stays installed until the owner decides to remove it.
 - Sections 1–5 below are the analysis made before the decision.
 - Date: 2026-12-15
@@ -24,7 +25,7 @@
 | Cron | Standard crontab in UTC. Runs are at least 5 minutes apart. A new run is **skipped** if the last one still runs. The service must exit. Start times are not exact to the minute. |
 | PostgreSQL | One-click template. Private `DATABASE_URL` inside the project. Public access through a TCP proxy (`DATABASE_PUBLIC_URL`), and the egress is billed. Has a read-only user. |
 | Laptop access | `railway connect postgres` (psql), or `railway connect postgres --tunnel-only` for a GUI such as TablePlus. `railway run <cmd>` adds the project's variables to a local command. |
-| Backups | Manual, plus daily (kept 6 d), weekly (27 d) and monthly (89 d) schedules. Pro databases start with schedules on. On Hobby you must turn them on. Billed at volume rates. You can only restore into the same project. |
+| Backups | Manual, plus daily (kept 6 d), weekly (27 d) and monthly (89 d) schedules. Pro databases start with schedules on. On Hobby you must turn them on. Billed at volume rates. You can only restore into the same project. **Correction 2026-12-16:** Railway now refuses manual backups and backup schedules on Hobby ("only available for Pro workspaces"). Reminx uses its own daily `pg_dump` job instead: see `backup/README.md`. |
 
 ## 2. Reminx load estimate (hourly, all sources)
 

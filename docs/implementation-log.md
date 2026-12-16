@@ -352,3 +352,17 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - Tests: 138 pass (2 new), 0 fail. Typecheck: 0 errors.
 
 **Next:** commit and push the fix (owner approval). Then M2 step 4 (backups), step 5 (retention), step 6 (evidence after a few hourly runs).
+
+## 2026-12-16 — M2 step 4: daily backups (own job)
+
+- Railway refused backup schedules: "only available for Pro workspaces". ADR 0003 was wrong on this point; it is corrected.
+- Owner decision: own daily backup job, stay on Hobby.
+- Bucket `reminx-backups` (US East). Service `backup-reminx` from `backup/` (Dockerfile `postgres:18-alpine` + `aws-cli`), cron `30 6 * * *`, restart Never, watch path `/backup/**`. All credentials are Railway variable references. Commit `0dc18b7`.
+- First backup (19:09 UTC): `pg_dump` 18.7, 162 KB, 9 tables, upload ok, retention 14 days.
+- Restore test (19:11 UTC): newest dump restored into `reminx_restore_test`; row counts equal to `reminx` for all 9 tables (for example `quote_observations` 4,227 = 4,227); the temporary database was dropped.
+- Finding: "Redeploy" reuses the old deployment config. A settings change needs a new deploy (API `serviceInstanceDeploy`, `latestCommit: true`).
+- Railway does not start a cron run on deploy. The 18:50 WU run was a manual "Run" by the owner.
+- First scheduled runs at 19:00–19:08 UTC: all 4 ingestion jobs `EXITED`. WU is now `success` (the P1017 fix works).
+- Restore guide: `backup/README.md`.
+
+**Next:** M2 step 5 (retention plan), step 6 (evidence after more hourly runs).
