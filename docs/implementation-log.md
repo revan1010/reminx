@@ -505,3 +505,28 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - 405 for a wrong method now sends the right `Allow` header (`GET, HEAD` or `POST`). CORS (only when `CORS_ORIGINS` is set) allows `POST` and the `Content-Type` header.
 - `openapi.yaml`: `/v1/compare` and the schemas `CompareRequest`, `CompareResponse`, `Reference`, `CompareResult`, `Excluded`. `backend/README.md`: endpoint, formulas, example.
 - Tests: 3 new (full flow on a temporary database: no reference rate, ranking Wise above WU with the production-like values, exclusions, filters, `include_stale`, no match, unknown corridor; 18 validation cases and 405; database errors 500 and 504 without SQL text). CORS test updated. `go test ./...` passes; `go vet` and `gofmt` clean; no test database left.
+
+## 2026-12-16 — M4 step 4: demo on production data (read-only)
+
+- Owner approved. The API (commit `4810a1e`) ran on the laptop on port 8089, connected to `reminx` through the Railway tunnel with `default_transaction_read_only=on`. API, tunnel, password file and log were removed after the demo. The log had no password or connection details.
+- 6 requests, all 200, 90–215 ms. Reference rates: `exchangerate_fun` (primary) at 20:06 UTC. No quote excluded (all fresh, all `ok`).
+
+| Corridor, amount | Results | Rank 1 | Effective rate | Implied cost |
+|---|---|---|---|---|
+| US-IN 100 | 17 | Wise bank → bank (pay 100, get 9,079.95 INR) | 90.80 | 1.50 % |
+| US-IN 1000 | 17 | Wise bank → bank | 91.63 | 0.59 % |
+| US-MX 100 | 33 | Wise bank → bank | 19.66 | 1.58 % |
+| US-PH 100 | 21 | Wise bank → bank | 63.12 | 1.60 % |
+| US-NG 100 | 13 | Wise bank → bank | 1,480.25 | −7.73 % (`negative_cost`) |
+| US-TR 100 | 17 | WU bank → bank (pay 100.99) | 49.91 | 2.67 % |
+
+- US-IN 100: WU bank → bank (pay 101.99, get 9,163) is rank 2 (89.84, 2.53 %). It gives more INR in total, but less INR per dollar paid.
+- Finding: US-NG has a negative implied cost for all quotes (−3.9 % to −7.7 %). The interbank reference for NGN (1,374) is lower than the rates that providers pay (about 1,480). The engine keeps and flags the value, as designed (§9: preserve, do not clamp). The NGN reference is not a good market benchmark; open question for the owner.
+- Finding: some WU results look equal (same methods and amounts) but differ in `payout_service` (for example "Direct to Bank" and "UPI"). The response has this field; a UI must show it.
+
+## 2026-12-16 — M4 step 5a: read access to FX rates for the API (production write)
+
+- Owner approved. Through the tunnel, in one transaction on `reminx`: `GRANT SELECT ON fx_reference_rates TO reminx_api`.
+- Before: `SELECT` on `corridors`, `ingestion_runs`, `providers`, `quote_observations`. After: the same plus `fx_reference_rates`.
+- Check: `reminx_api` cannot insert, update or delete `fx_reference_rates`, and cannot read `exchange_bids`. As `reminx_api` (`SET LOCAL ROLE`, read-only transaction): 30 FX rows readable, newest 20:06 UTC. Tunnel stopped, password file deleted.
+- The live API does not use the table yet: the push and deploy of `4d4b37a` and `4810a1e` are the next step (needs approval).
