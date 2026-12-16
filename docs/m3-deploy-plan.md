@@ -1,6 +1,6 @@
 # M3 deploy plan: Go API on Railway
 
-Status: approved by the owner (2026-12-16): public URL (A) and read-only database user. Nothing is deployed yet.
+Status: **done (2026-12-16).** API live at `https://api-production-3e0814a7.up.railway.app`. Details: `docs/implementation-log.md`.
 
 ## 1. Goal
 
@@ -21,10 +21,21 @@ Tests for 1–3. No new dependencies.
 
 ## 3. Read-only database user
 
-- Make a PostgreSQL role `reminx_api` with `SELECT` only on the 9 tables, and no other rights.
+- Make a PostgreSQL role `reminx_api` with `SELECT` only on the 4 tables the API reads (`providers`, `corridors`, `ingestion_runs`, `quote_observations`), and no other rights. More tables get access only when an endpoint needs them.
 - The API connects as `reminx_api`, not as `postgres`. So the database refuses all writes, even if the code is wrong.
 - This is a write to the production database (`CREATE ROLE`, `GRANT`). **Needs approval.**
-- The password is generated in the command and stored only as a Railway variable. It is never printed.
+- Password handling: generated on the laptop (`openssl rand -hex 24`), sent to Railway with `railway variable set --stdin` (not on the command line), and given to `psql` from an environment variable (`\getenv`). It is never printed or stored in a file.
+
+SQL (run as `postgres` on `reminx`, in one transaction):
+
+```sql
+CREATE ROLE reminx_api LOGIN PASSWORD :'pw' CONNECTION LIMIT 10;
+ALTER ROLE reminx_api SET default_transaction_read_only = on;
+ALTER ROLE reminx_api SET statement_timeout = '5s';
+GRANT CONNECT ON DATABASE reminx TO reminx_api;
+GRANT USAGE ON SCHEMA public TO reminx_api;
+GRANT SELECT ON providers, corridors, ingestion_runs, quote_observations TO reminx_api;
+```
 
 ## 4. Railway setup
 
@@ -54,14 +65,14 @@ Tests for 1–3. No new dependencies.
 
 ## 7. Steps (each one needs approval)
 
-1. Build §2 locally. Run the tests. Show the result. Commit and push (a push to `backend/` starts no build yet, because the service does not exist).
-2. Make the `reminx_api` role on `reminx` (production write).
-3. Make the `api` service and its variables, without a deploy.
+1. Build §2 locally. Run the tests. Commit and push. **Done (`efbb2a4`).**
+2. Make an empty `api` service (no source, so no build and no cost). Store the new password in its variable `API_DB_PASSWORD`. Make the `reminx_api` role on `reminx` (production write). Check: `reminx_api` can read the 4 tables and cannot write.
+3. Set the `api` service: source, root, watch path, region, restart, health check, and `DATABASE_URL` = `postgresql://reminx_api:${{API_DB_PASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/reminx`. No deploy yet.
 4. Deploy. Check `/healthz`, `/readyz`, and each endpoint. Check the logs.
-5. If decision 1 = A: make the public domain and check it with HTTPS.
+5. Make the public domain. Check it with HTTPS. Find the client IP header that Railway sends, then set `CLIENT_IP_HEADER` and check the rate limit.
 
 ## 8. Rollback
 
 - Remove the public domain: the API is private at once.
 - Remove the `api` service: no more cost. The database is not changed.
-- Drop the `reminx_api` role (production write, needs approval).
+- Drop the `reminx_api` role (production write, needs approval): `REVOKE ALL ...; DROP ROLE reminx_api;`

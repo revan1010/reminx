@@ -2,7 +2,7 @@
 
 Reminx is a read-only cross-border payment intelligence platform. It collects remittance quotes, reference FX rates, stablecoin exchange bids and on-chain network fees, and keeps their history. It does not move money.
 
-Status (2026-12-16): **M1 approved.** **M2:** 4 hourly ingestion jobs run on Railway into `reminx`, with a daily backup; retention plan in `docs/m2-step5-retention-plan.md`. **M3 in progress:** read-only Go API in `backend/` (local only, not deployed). M1 demo: `docs/m1-demo.md`. History: `docs/implementation-log.md`.
+Status (2026-12-16): **M1 approved.** **M2:** 4 hourly ingestion jobs run on Railway into `reminx`, with a daily backup; retention plan in `docs/m2-step5-retention-plan.md`. **M3:** read-only Go API in `backend/`, live at `https://api-production-3e0814a7.up.railway.app`. M1 demo: `docs/m1-demo.md`. History: `docs/implementation-log.md`.
 
 ## Repository
 

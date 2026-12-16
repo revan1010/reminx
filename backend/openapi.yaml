@@ -12,6 +12,8 @@ info:
     - Every response has an `X-Request-Id` header. Errors use the `Error` format.
     - Rate limit: 60 requests per minute per client (default). Over the limit: 429 with `Retry-After` (seconds).
 servers:
+  - url: https://api-production-3e0814a7.up.railway.app
+    description: Production (Railway)
   - url: http://localhost:8080
     description: Local development
 

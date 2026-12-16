@@ -1,6 +1,6 @@
 # Reminx API (Go)
 
-Read-only HTTP API over the Reminx database. M3. Not deployed yet; deploy plan: [`../docs/m3-deploy-plan.md`](../docs/m3-deploy-plan.md). Build: [`Dockerfile`](Dockerfile).
+Read-only HTTP API over the Reminx database. M3. Live on Railway: `https://api-production-3e0814a7.up.railway.app` (service `api`, read-only database user `reminx_api`, `CLIENT_IP_HEADER=X-Real-IP`). Deploy plan: [`../docs/m3-deploy-plan.md`](../docs/m3-deploy-plan.md). Build: [`Dockerfile`](Dockerfile).
 
 - Contract: [`openapi.yaml`](openapi.yaml)
 - Plan: [`../docs/m3-plan.md`](../docs/m3-plan.md)

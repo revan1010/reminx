@@ -432,3 +432,35 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - `backend/Dockerfile`: Go 1.27 build, distroless static image, non-root. Docker is not installed on the laptop, so the first Docker build will be on Railway. The static Go build works locally (10.8 MB).
 - `openapi.yaml`: 429 on all `/v1` routes.
 - Tests: 26 pass (6 new: config protections, rate limit, rate limit off, CORS, statement timeout, read-only pool on a real database). Manual run: requests 4 and 5 gave 429 with `Retry-After: 20` at a limit of 3/minute.
+
+## 2026-12-16 — M3 deploy step 2: api service and read-only database user
+
+- Owner approved step 2 (production write).
+- Railway: empty service `api` made (no source, no deployment, no cost yet).
+- New password: generated on the laptop (48 hex characters), stored only as the `api` variable `API_DB_PASSWORD` (sent with `--stdin`, no deploy). Never printed or written to a file.
+- `reminx`: role `reminx_api` made in one transaction: login, not superuser, no create rights, connection limit 10, role settings `default_transaction_read_only=on` and `statement_timeout=5s`; `SELECT` only on `providers`, `corridors`, `ingestion_runs`, `quote_observations`.
+- Check as `reminx_api` (through the tunnel): reads work (16 providers, 10 corridors, 9 runs, 4,227 quotes); `ingestion_errors` → permission denied; `INSERT` → refused (read-only transaction); `INSERT` after turning read-only off → permission denied. Tunnel stopped, temporary files deleted.
+
+## 2026-12-16 — M3 deploy step 3: api service settings (no deploy)
+
+- `DATABASE_URL` on `api` = `postgresql://reminx_api:${{API_DB_PASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/reminx` (set with `--stdin --skip-deploys`). The references resolve to `postgres.railway.internal`.
+- Settings by API (`serviceInstanceUpdate`, input as GraphQL variables): root `/backend`, watch `/backend/**`, health check `/readyz` (60 s), restart On Failure (5 retries), `multiRegionConfig` US East × 1.
+- Finding: a region key such as `us-east4-eqdc4a` cannot be written inside a GraphQL object literal (parse error, nothing changed); pass the input as variables (`--variables`).
+- Finding: `serviceInstance.region` stays null; Railway stores the region in the deployment manifest (seen on `ingest-fx`). Check it after the first deploy.
+- The GitHub source is not connected yet: connecting it starts a build at once, so it is part of step 4 (deploy). No deployment exists.
+
+## 2026-12-16 — M3 deploy step 4: first deploy (private)
+
+- `railway service source connect --service api --repo revan1010/reminx --branch main` at 19:57 UTC started the build at once.
+- Deployment `SUCCESS` at about 19:57:57 UTC (about 40 s): commit `efbb2a4`, builder Dockerfile `/backend/Dockerfile` (golang:1.27-alpine → distroless static, non-root), root `/backend`, region US East × 1, health `/readyz`, restart On Failure ×5.
+- Log: `api listening port=8080 rate_limit_per_minute=60`. The first health check came before the server listened (connection refused); the next one gave `/readyz` 200 in 32 ms. So `reminx_api` connects over the private network.
+- No public domain yet.
+
+## 2026-12-16 — M3 deploy step 5: public URL (API live)
+
+- Public domain (Railway service domain, HTTPS, port 8080): `https://api-production-3e0814a7.up.railway.app` (20:02 UTC).
+- Checks over HTTPS (20:03 UTC): `/healthz` 200 (with `X-Request-Id`, `nosniff`, `no-store`); `/readyz` ready; 16 providers; 10 corridors; data status: 4 jobs success, not stale (Wise 20:00, WU 20:01); `/v1/quotes?corridor=US-IN&amount=100` 17 quotes, newest 20:01 UTC; history for Wise bank transfer: 3 rows (18:38, 19:03, 20:01); errors: 404 `unknown_corridor`, 400 `invalid_parameter`, 404 `not_found`.
+- Client IP header: Railway docs (networking/public-networking/specs-and-limits, "Request Headers") name `X-Real-IP`. The docs do not say if a client value is replaced, so it was tested.
+- `CLIENT_IP_HEADER=X-Real-IP` set (redeploy `SUCCESS` 20:04 UTC; startup log shows the header).
+- Rate-limit test: 90 parallel requests with a false `X-Real-IP` → 60 × 200, 30 × 429. Then a request with no header → 429, and one with another false value → 429. So Railway replaces the client value with the real address, and the limit cannot be escaped with a false header. (A first, slow test of 62 requests was not conclusive: the bucket refilled during the test.)
+- Limit of the test: one client address only. It cannot prove that two different real clients get separate buckets; the docs say `X-Real-IP` is the client address.
