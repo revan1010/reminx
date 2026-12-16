@@ -2,7 +2,7 @@
 
 Reminx is a read-only cross-border payment intelligence platform. It collects remittance quotes, reference FX rates, stablecoin exchange bids and on-chain network fees, and keeps their history. It does not move money.
 
-Status: **M1 complete and approved by the owner (2026-12-16).** The 4 ingestion jobs run live and with fixtures into Railway `reminx_dev`. No schedule runs yet (that is M2). Demo and SQL proof: `docs/m1-demo.md`. History: `docs/implementation-log.md`.
+Status (2026-12-16): **M1 approved.** **M2:** 4 hourly ingestion jobs run on Railway into `reminx`, with a daily backup; retention plan in `docs/m2-step5-retention-plan.md`. **M3 in progress:** read-only Go API in `backend/` (local only, not deployed). M1 demo: `docs/m1-demo.md`. History: `docs/implementation-log.md`.
 
 ## Repository
 
@@ -13,6 +13,8 @@ Status: **M1 complete and approved by the owner (2026-12-16).** The 4 ingestion 
 | `database/migrations/` | Versioned SQL. This is the schema source of truth. |
 | `database/proofs/m1-proof.sql` | Read-only SQL proof (history, no duplicates, labelling) |
 | `ingestion/` | TypeScript ingestion jobs (Node 26, no build step) |
+| `backend/` | Read-only Go API (M3). See `backend/README.md` and `backend/openapi.yaml`. |
+| `backup/` | Daily database backup job and restore guide |
 | `scripts/m1-demo.sh` | M1 demo: fixture runs on `reminx_dev`, then the SQL proof |
 
 ## Prerequisites

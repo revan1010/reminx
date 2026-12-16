@@ -5,6 +5,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"time"
 )
 
 // Pinger checks the database connection. *pgxpool.Pool satisfies it.
@@ -14,15 +15,29 @@ type Pinger interface {
 
 // Deps are the parts the handlers need.
 type Deps struct {
-	DB  Pinger
-	Log *slog.Logger
+	DB    Pinger
+	Store Reader
+	Log   *slog.Logger
+	Now   func() time.Time // optional; time.Now when nil (tests set a fixed clock)
+}
+
+type api struct {
+	db  Reader
+	log *slog.Logger
+	now func() time.Time
 }
 
 // New returns the full API handler with all middleware.
 func New(d Deps) http.Handler {
+	a := &api{db: d.Store, log: d.Log, now: d.Now}
+	if a.now == nil {
+		a.now = time.Now
+	}
+
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", healthz)
-	mux.HandleFunc("GET /readyz", readyz(d.DB, d.Log))
+	for _, rt := range a.routes(d) {
+		mux.HandleFunc(rt.pattern, rt.handler)
+	}
 
 	var h http.Handler = withErrorFormat(mux)
 	h = withRecover(d.Log, h)
@@ -30,6 +45,24 @@ func New(d Deps) http.Handler {
 	h = withLogging(d.Log, h)
 	h = withRequestID(h)
 	return h
+}
+
+type route struct {
+	pattern string
+	handler http.HandlerFunc
+}
+
+// routes lists every endpoint. openapi.yaml must describe each one (see openapi_test.go).
+func (a *api) routes(d Deps) []route {
+	return []route{
+		{"GET /healthz", healthz},
+		{"GET /readyz", readyz(d.DB, d.Log)},
+		{"GET /v1/providers", a.providers},
+		{"GET /v1/corridors", a.corridors},
+		{"GET /v1/data-status", a.dataStatus},
+		{"GET /v1/quotes", a.quotes},
+		{"GET /v1/quotes/history", a.quoteHistory},
+	}
 }
 
 // withErrorFormat sends 404 and 405 in the API error format, not the

@@ -1,0 +1,328 @@
+openapi: 3.1.0
+info:
+  title: Reminx API
+  version: 0.1.0
+  description: |
+    Read-only API for remittance quotes collected by Reminx.
+
+    - Money values and rates are decimal strings (for example "8100.25000000"). `null` means unknown, never 0.
+    - Times are UTC, RFC 3339.
+    - Only live data is returned. Fixture (test) data is never returned.
+    - A record is `stale` when it is older than `stale_after_hours` (2) at `checked_at`.
+    - Every response has an `X-Request-Id` header. Errors use the `Error` format.
+servers:
+  - url: http://localhost:8080
+    description: Local development
+
+paths:
+  /healthz:
+    get:
+      summary: The process is alive.
+      responses:
+        "200":
+          description: Alive.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+
+  /readyz:
+    get:
+      summary: The database answers (2 s timeout).
+      responses:
+        "200":
+          description: Ready.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /v1/providers:
+    get:
+      summary: All providers, sorted by slug.
+      responses:
+        "200":
+          description: Providers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Provider" }
+        "500": { $ref: "#/components/responses/Error" }
+        "504": { $ref: "#/components/responses/Error" }
+
+  /v1/corridors:
+    get:
+      summary: All corridors, sorted by code.
+      responses:
+        "200":
+          description: Corridors.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Corridor" }
+        "500": { $ref: "#/components/responses/Error" }
+        "504": { $ref: "#/components/responses/Error" }
+
+  /v1/data-status:
+    get:
+      summary: The newest live run and last success per ingestion job.
+      description: A job is stale when it has no successful run in the last 2 hours. A partial run is not a success.
+      responses:
+        "200":
+          description: Status per job.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DataStatus" }
+        "500": { $ref: "#/components/responses/Error" }
+        "504": { $ref: "#/components/responses/Error" }
+
+  /v1/quotes:
+    get:
+      summary: The latest quote per provider, amount and variant in one corridor.
+      description: Only quotes observed in the last 7 days count. Sorted by provider, amount, variant.
+      parameters:
+        - { $ref: "#/components/parameters/Corridor" }
+        - { name: amount, in: query, schema: { $ref: "#/components/schemas/AmountParam" } }
+        - { $ref: "#/components/parameters/Basis" }
+        - { $ref: "#/components/parameters/Provider" }
+        - { $ref: "#/components/parameters/PayIn" }
+        - { $ref: "#/components/parameters/PayOut" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page of quotes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QuotePage" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "504": { $ref: "#/components/responses/Error" }
+
+  /v1/quotes/history:
+    get:
+      summary: Stored quotes for one corridor and amount in [from, to), newest first.
+      description: Default range is the last 24 hours. Maximum range is 31 days.
+      parameters:
+        - { $ref: "#/components/parameters/Corridor" }
+        - { name: amount, in: query, required: true, schema: { $ref: "#/components/schemas/AmountParam" } }
+        - { name: from, in: query, description: "Inclusive. Default: to minus 24 hours.", schema: { type: string, format: date-time } }
+        - { name: to, in: query, description: "Exclusive. Default: now.", schema: { type: string, format: date-time } }
+        - { name: variant, in: query, description: "A variant from /v1/quotes.", schema: { type: string, maxLength: 200 } }
+        - { $ref: "#/components/parameters/Basis" }
+        - { $ref: "#/components/parameters/Provider" }
+        - { $ref: "#/components/parameters/PayIn" }
+        - { $ref: "#/components/parameters/PayOut" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page of quotes.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/QuotePage" }
+                  - type: object
+                    required: [from, to]
+                    properties:
+                      from: { type: string, format: date-time }
+                      to: { type: string, format: date-time }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "504": { $ref: "#/components/responses/Error" }
+
+components:
+  parameters:
+    Corridor:
+      name: corridor
+      in: query
+      required: true
+      description: Corridor code (not case-sensitive). See /v1/corridors.
+      schema: { type: string, pattern: "^[A-Za-z]{2}-[A-Za-z]{2}$", examples: [US-IN] }
+    Basis:
+      name: basis
+      in: query
+      schema: { type: string, enum: [sender_total, send_principal] }
+    Provider:
+      name: provider
+      in: query
+      description: Provider slug. See /v1/providers.
+      schema: { type: string, pattern: "^[a-z0-9_]{1,40}$", examples: [wise] }
+    PayIn:
+      name: pay_in
+      in: query
+      description: Pay-in method code (not case-sensitive).
+      schema: { type: string, examples: [BANK_TRANSFER] }
+    PayOut:
+      name: pay_out
+      in: query
+      description: Pay-out method code (not case-sensitive).
+      schema: { type: string, examples: [BANK_TRANSFER] }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    Cursor:
+      name: cursor
+      in: query
+      description: The `next_cursor` of the previous page. Opaque.
+      schema: { type: string }
+
+  responses:
+    Error:
+      description: Error. Codes include invalid_parameter, unknown_corridor, not_found, method_not_allowed, timeout, database_unavailable, internal_error.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Decimal:
+      type: string
+      pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+      examples: ["8100.25000000"]
+    NullableDecimal:
+      oneOf:
+        - { $ref: "#/components/schemas/Decimal" }
+        - { type: "null" }
+    AmountParam:
+      type: string
+      pattern: "^[0-9]{1,12}(\\.[0-9]{1,8})?$"
+      examples: ["100"]
+    Status:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok, ready] }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            request_id: { type: string }
+    Provider:
+      type: object
+      required: [slug, display_name, source_type, enabled]
+      properties:
+        slug: { type: string }
+        display_name: { type: string }
+        source_type: { type: string, enum: [website_endpoint, documented_api, public_api, rpc] }
+        enabled: { type: boolean }
+    Corridor:
+      type: object
+      required: [code, source_country, destination_country, source_currency, destination_currency]
+      properties:
+        code: { type: string }
+        source_country: { type: string }
+        destination_country: { type: string }
+        source_currency: { type: string }
+        destination_currency: { type: string }
+    DataStatus:
+      type: object
+      required: [checked_at, stale_after_hours, data]
+      properties:
+        checked_at: { type: string, format: date-time }
+        stale_after_hours: { type: number }
+        data:
+          type: array
+          items:
+            type: object
+            required: [job, last_run, last_success_at, stale]
+            properties:
+              job: { type: string }
+              last_run:
+                type: object
+                required: [id, status, started_at, finished_at]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, enum: [running, success, partial, failed] }
+                  started_at: { type: string, format: date-time }
+                  finished_at: { type: [string, "null"], format: date-time }
+              last_success_at: { type: [string, "null"], format: date-time }
+              stale: { type: boolean }
+    QuotePage:
+      type: object
+      required: [checked_at, stale_after_hours, data, next_cursor]
+      properties:
+        checked_at: { type: string, format: date-time }
+        stale_after_hours: { type: number }
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Quote" }
+        next_cursor: { type: [string, "null"], description: "null on the last page" }
+    Quote:
+      type: object
+      required: [id, provider, provider_name, corridor, variant, requested_amount, amount_basis,
+                 send_currency, receive_currency, sender_total, principal, recipient_amount, rate,
+                 fee, pay_in, pay_out, payout_service, delivery, quote_type, quality_status,
+                 observed_at, provider_created_at, expires_at, stale, source]
+      properties:
+        id: { type: integer, description: "Row id; use it as evidence." }
+        provider: { type: string }
+        provider_name: { type: string }
+        corridor: { type: string }
+        variant: { type: string }
+        requested_amount: { $ref: "#/components/schemas/Decimal" }
+        amount_basis: { type: string, enum: [sender_total, send_principal] }
+        send_currency: { type: string }
+        receive_currency: { type: string }
+        sender_total: { $ref: "#/components/schemas/NullableDecimal" }
+        principal: { $ref: "#/components/schemas/NullableDecimal" }
+        recipient_amount: { $ref: "#/components/schemas/Decimal" }
+        rate: { $ref: "#/components/schemas/NullableDecimal" }
+        fee:
+          type: object
+          required: [amount, currency, provider, pay_in, discount, inclusion]
+          properties:
+            amount: { $ref: "#/components/schemas/NullableDecimal" }
+            currency: { type: [string, "null"] }
+            provider: { $ref: "#/components/schemas/NullableDecimal" }
+            pay_in: { $ref: "#/components/schemas/NullableDecimal" }
+            discount: { $ref: "#/components/schemas/NullableDecimal" }
+            inclusion: { type: string, enum: [included_in_sender_total, added_on_top, unknown] }
+        pay_in: { $ref: "#/components/schemas/Method" }
+        pay_out: { $ref: "#/components/schemas/Method" }
+        payout_service: { type: [string, "null"] }
+        delivery:
+          type: object
+          required: [min_minutes, max_minutes, speed_label]
+          properties:
+            min_minutes: { type: [integer, "null"] }
+            max_minutes: { type: [integer, "null"] }
+            speed_label: { type: [string, "null"] }
+        quote_type: { type: string, enum: [indicative, firm, unknown] }
+        quality_status: { type: string, enum: [ok, unverified_arithmetic] }
+        observed_at: { type: string, format: date-time }
+        provider_created_at: { type: [string, "null"], format: date-time }
+        expires_at: { type: [string, "null"], format: date-time }
+        stale: { type: boolean }
+        source:
+          type: object
+          required: [endpoint, ref, parser_version, run_id]
+          properties:
+            endpoint: { type: string }
+            ref: { type: string }
+            parser_version: { type: string }
+            run_id: { type: string, format: uuid }
+    Method:
+      type: object
+      required: [code, category]
+      properties:
+        code: { type: string }
+        category: { type: string }

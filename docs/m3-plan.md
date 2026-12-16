@@ -53,7 +53,7 @@ backend/
   cmd/api/main.go           # start, config, graceful shutdown
   internal/httpapi/         # handlers, middleware (request ID, logs, errors), routing
   internal/store/           # SQL queries (pgx)
-  internal/api/openapi.yaml # API contract
+  openapi.yaml              # API contract
   internal/.../*_test.go    # unit and integration tests
   README.md                 # how to run and test
 ```

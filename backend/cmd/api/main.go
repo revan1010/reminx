@@ -16,6 +16,7 @@ import (
 
 	"github.com/revan1010/reminx/backend/internal/config"
 	"github.com/revan1010/reminx/backend/internal/httpapi"
+	"github.com/revan1010/reminx/backend/internal/store"
 )
 
 func main() {
@@ -57,7 +58,7 @@ func run(log *slog.Logger) error {
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           httpapi.New(httpapi.Deps{DB: pool, Log: log}),
+		Handler:           httpapi.New(httpapi.Deps{DB: pool, Store: store.New(pool), Log: log}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,

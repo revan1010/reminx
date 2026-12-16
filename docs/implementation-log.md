@@ -378,3 +378,47 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - `internal/httpapi`: `GET /healthz`, `GET /readyz` (2 s database timeout); one error format `{"error":{"code","message","request_id"}}` for 404, 405, 500 and 503; `X-Request-Id` on every response; `nosniff` and `no-store` headers.
 - `internal/testdb`: a temporary local PostgreSQL database per test, with all migrations; dropped after the test.
 - Tests: 9 pass (`go test ./...`), `go vet` clean, `gofmt` clean. Manual run: `/readyz` 200, `POST /readyz` 405 in the error format.
+
+## 2026-12-16 — M3 step 2: providers, corridors, data status
+
+- `internal/store`: read-only, parameterized queries (`ListProviders`, `ListCorridors`, `DataStatus`). Only `live` runs count.
+- `GET /v1/providers` and `GET /v1/corridors`: `{"data": [...]}`, sorted by slug/code. No pagination (small, fixed tables).
+- `GET /v1/data-status`: per job, the newest live run (id, status, start, finish), `last_success_at` (newest `success` run), and `stale` (no success in the last 2 hours). Partial runs do not count as success, so a job that is always partial shows as stale.
+- Each request has a 5 s database timeout. A timeout gives 504 `timeout`; other query errors give 500 `internal_error`. SQL details are logged, never sent.
+- Tests: 13 pass (4 new: providers/corridors, data status with live/fixture/running/failed runs, empty status, query errors). Manual run on a temporary local database: all 3 endpoints correct; the database was dropped after.
+
+## 2026-12-16 — M3 step 3: latest quotes
+
+- `GET /v1/quotes`: the newest live quote per (provider, amount, variant) in one corridor.
+  - Filters: `corridor` (required), `amount`, `basis`, `provider`, `pay_in`, `pay_out`. Codes are not case-sensitive.
+  - Pages: `limit` (default 50, maximum 200) and an opaque `cursor`; `next_cursor` is null on the last page. Sort: provider, amount, variant.
+  - Only quotes from the last 7 days count as "latest". Each quote has `stale` (older than 2 hours).
+  - Money is a decimal string (for example `"8100.25000000"`); unknown values are `null`.
+  - Errors: 400 `invalid_parameter` (missing, invalid, unknown or repeated parameter; bad cursor); 404 `unknown_corridor`.
+- Finding: Go silently drops a query pair that contains `;`, so a filter could disappear and all data would be returned. Now a query string that does not parse is a 400.
+- Speed test (temporary local database, about 1 million rows = about one month): full corridor about 60 ms; with amount about 13 ms; with provider and amount about 7 ms. The database was dropped after.
+- Tests: 16 pass (3 new: latest-row selection and filters, pagination, 12 validation cases).
+
+## 2026-12-16 — M3 step 4: quote history
+
+- `GET /v1/quotes/history`: live quotes for one corridor and amount in `[from, to)`, newest first.
+  - Required: `corridor`, `amount`. Optional: `from`, `to` (RFC 3339; default: the last 24 hours), `provider`, `variant`, `basis`, `pay_in`, `pay_out`, `limit`, `cursor`.
+  - Maximum range: 31 days. `from` must be before `to`.
+  - Pages: cursor on (`observed_at`, `id`), so rows with the same time are not lost or repeated.
+- Each quote now has `id` (the `quote_observations` row id), for evidence in M4.
+- Tests: 18 pass (2 new: range, filters and 4-page pagination over 30 rows; 8 validation cases plus the 31-day limit).
+
+## 2026-12-16 — M3 step 5: contract and docs
+
+- `backend/openapi.yaml` (OpenAPI 3.1): all 7 routes, parameters, the error format, and every quote field.
+- Routes are now one table in `server.go`. `openapi_test.go` fails if a route or a quote field is missing from the contract.
+- `backend/README.md`: endpoints, rules, run, test, layout. Root `README.md`: status and repository table updated.
+- Tests: 20 pass, `go vet` and `gofmt` clean.
+
+## 2026-12-16 — M3 demo on production data (read-only)
+
+- Owner approved a read-only demo. The API ran on the laptop, connected to `reminx` through the Railway tunnel with `default_transaction_read_only=on` (checked: `on`). The tunnel was stopped and the password file deleted after the demo.
+- Results (19:42 UTC): `/healthz` and `/readyz` 200; 16 providers; 10 corridors; data status: all 4 jobs `success`, not stale (last runs 19:01–19:09 UTC).
+- `/v1/quotes?corridor=US-IN&amount=100`: 17 quotes (12 Western Union, 5 Wise), all fresh. `/v1/quotes?corridor=US-IN` (all amounts): 134 quotes in 3 pages of 50.
+- `/v1/quotes/history` for one WU variant: 3 rows (18:38, 18:50, 19:01 UTC). Unknown corridor: 404 `unknown_corridor`.
+- All 11 requests logged with status; the log has no password or connection details.
