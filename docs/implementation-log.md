@@ -464,3 +464,19 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - `CLIENT_IP_HEADER=X-Real-IP` set (redeploy `SUCCESS` 20:04 UTC; startup log shows the header).
 - Rate-limit test: 90 parallel requests with a false `X-Real-IP` → 60 × 200, 30 × 429. Then a request with no header → 429, and one with another false value → 429. So Railway replaces the client value with the real address, and the limit cannot be escaped with a false header. (A first, slow test of 62 requests was not conclusive: the bucket refilled during the test.)
 - Limit of the test: one client address only. It cannot prove that two different real clients get separate buckets; the docs say `X-Real-IP` is the client address.
+
+## 2026-12-16 — M2 step 6: evidence (closed; one open item)
+
+- Owner decision: close step 6 today with the current data. One item stays open: confirm the first scheduled backup (06:30 UTC on 2026-12-17).
+- `/v1/data-status` (20:11 UTC): 4 jobs `success`, not stale. Last runs: Wise 20:00, WU 20:01, fx 20:06, network fees 19:06 UTC.
+- `railway cron list`: all scheduled runs exited OK. The only crash is WU at 18:37 UTC, on the code from before the WU fix.
+- SQL proof through the tunnel (owner approved, one `READ ONLY` transaction; tunnel stopped, password file deleted):
+  - P2: fx 3 success; network fees 2 success; Wise 3 success; WU 3 success + 1 partial (the 18:37 run). 0 failed.
+  - P5: 0 duplicates in all 4 tables.
+  - P10: 0 runs left in status `running`.
+  - Live runs per hour (18:00–20:00 UTC): one run per job per hour, except network fees at 20:00 (0 runs).
+- Gap found: network fees (service `reminx`) missed the 20:05 UTC run. Probable cause: the service had no watch path, so the push at 20:07 UTC made a new deployment while the late cron run was due (fx started at 20:06:31). Not proved.
+- Fix (owner approved): watch path `/ingestion/**` on `reminx` (`serviceInstanceUpdate`), as on the other ingestion services. No new deployment.
+- Manual network-fees run (owner approved, live calls) at 20:18 UTC: exited OK in 6 s; `/v1/data-status` shows success at 20:18:06 UTC.
+- Backups: manual backups and the restore test passed (19:09–19:11 UTC, see M2 step 4).
+- Open: the scheduled backup at 06:30 UTC on 2026-12-17 (cron list + `railway logs` for `dump ok`, `upload ok`, `backup done`), and the scheduled network-fees runs from 21:05 UTC.
