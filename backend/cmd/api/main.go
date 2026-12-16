@@ -49,7 +49,7 @@ func run(log *slog.Logger) error {
 		// Do not wrap err: the parse error can contain parts of the URL.
 		return errors.New("DATABASE_URL is not a valid PostgreSQL URL")
 	}
-	poolCfg.MaxConns = 5
+	store.ConfigurePool(poolCfg)
 	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
 		return errors.New("cannot create the database pool")
@@ -57,8 +57,12 @@ func run(log *slog.Logger) error {
 	defer pool.Close()
 
 	srv := &http.Server{
-		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           httpapi.New(httpapi.Deps{DB: pool, Store: store.New(pool), Log: log}),
+		Addr: fmt.Sprintf(":%d", cfg.Port),
+		Handler: httpapi.New(httpapi.Deps{
+			DB: pool, Store: store.New(pool), Log: log,
+			RateLimit:   httpapi.RateLimit{PerMinute: cfg.RatePerMinute, ClientIPHeader: cfg.ClientIPHeader},
+			CORSOrigins: cfg.CORSOrigins,
+		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -67,7 +71,8 @@ func run(log *slog.Logger) error {
 
 	errc := make(chan error, 1)
 	go func() {
-		log.Info("api listening", "port", cfg.Port)
+		log.Info("api listening", "port", cfg.Port, "rate_limit_per_minute", cfg.RatePerMinute,
+			"client_ip_header", cfg.ClientIPHeader, "cors_origins", cfg.CORSOrigins)
 		errc <- srv.ListenAndServe()
 	}()
 

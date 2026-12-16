@@ -33,3 +33,29 @@ func TestLoadPort(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadProtections(t *testing.T) {
+	base := map[string]string{"DATABASE_URL": "postgres://x"}
+	cfg, err := Load(env(base))
+	if err != nil || cfg.RatePerMinute != 60 || len(cfg.CORSOrigins) != 0 || cfg.ClientIPHeader != "" {
+		t.Fatalf("defaults: %+v %v", cfg, err)
+	}
+
+	cfg, err = Load(env(map[string]string{"DATABASE_URL": "postgres://x", "RATE_LIMIT_PER_MINUTE": "0",
+		"CLIENT_IP_HEADER": "X-Forwarded-For", "CORS_ORIGINS": "https://app.example.com, http://localhost:3000"}))
+	if err != nil || cfg.RatePerMinute != 0 || cfg.ClientIPHeader != "X-Forwarded-For" ||
+		len(cfg.CORSOrigins) != 2 || cfg.CORSOrigins[1] != "http://localhost:3000" {
+		t.Fatalf("set: %+v %v", cfg, err)
+	}
+
+	for _, bad := range []string{"*", "app.example.com", "https://app.example.com/", "ftp://x.com", "https://x.com/path"} {
+		if _, err := Load(env(map[string]string{"DATABASE_URL": "postgres://x", "CORS_ORIGINS": bad})); err == nil {
+			t.Errorf("CORS_ORIGINS=%q: want error", bad)
+		}
+	}
+	for _, bad := range []string{"-1", "x", "100001"} {
+		if _, err := Load(env(map[string]string{"DATABASE_URL": "postgres://x", "RATE_LIMIT_PER_MINUTE": bad})); err == nil {
+			t.Errorf("RATE_LIMIT_PER_MINUTE=%q: want error", bad)
+		}
+	}
+}

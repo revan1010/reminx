@@ -19,6 +19,9 @@ type Deps struct {
 	Store Reader
 	Log   *slog.Logger
 	Now   func() time.Time // optional; time.Now when nil (tests set a fixed clock)
+
+	RateLimit   RateLimit // zero value: no limit
+	CORSOrigins []string  // empty: no CORS headers
 }
 
 type api struct {
@@ -40,6 +43,8 @@ func New(d Deps) http.Handler {
 	}
 
 	var h http.Handler = withErrorFormat(mux)
+	h = withRateLimit(newLimiter(d.RateLimit, a.now), h)
+	h = withCORS(d.CORSOrigins, h)
 	h = withRecover(d.Log, h)
 	h = withSecurityHeaders(h)
 	h = withLogging(d.Log, h)

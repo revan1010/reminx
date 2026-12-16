@@ -422,3 +422,13 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - `/v1/quotes?corridor=US-IN&amount=100`: 17 quotes (12 Western Union, 5 Wise), all fresh. `/v1/quotes?corridor=US-IN` (all amounts): 134 quotes in 3 pages of 50.
 - `/v1/quotes/history` for one WU variant: 3 rows (18:38, 18:50, 19:01 UTC). Unknown corridor: 404 `unknown_corridor`.
 - All 11 requests logged with status; the log has no password or connection details.
+
+## 2026-12-16 — M3 deploy step 1: protections (local)
+
+- Deploy plan: `docs/m3-deploy-plan.md`. Owner approved: public URL and a read-only database user.
+- Rate limit: token bucket per client IP, in memory, default 60/minute (`RATE_LIMIT_PER_MINUTE`). Over the limit: 429 `rate_limited` with `Retry-After`. Health checks are not limited. `CLIENT_IP_HEADER` picks the proxy header; for `X-Forwarded-For` the last entry is used, so a client cannot escape the limit with a false entry.
+- CORS: `CORS_ORIGINS` (exact origins, no `*`). Empty = no CORS headers.
+- Database: every connection is read-only and has a 5 s `statement_timeout` (`store.ConfigurePool`). A statement timeout gives 504 `timeout`.
+- `backend/Dockerfile`: Go 1.27 build, distroless static image, non-root. Docker is not installed on the laptop, so the first Docker build will be on Railway. The static Go build works locally (10.8 MB).
+- `openapi.yaml`: 429 on all `/v1` routes.
+- Tests: 26 pass (6 new: config protections, rate limit, rate limit off, CORS, statement timeout, read-only pool on a real database). Manual run: requests 4 and 5 gave 429 with `Retry-After: 20` at a limit of 3/minute.

@@ -91,3 +91,15 @@ func (s *Store) DataStatus(ctx context.Context) ([]JobStatus, error) {
 		return j, err
 	})
 }
+
+// ConfigurePool sets safe session settings on every connection:
+// read-only transactions (the database refuses writes) and a 5 s statement timeout.
+func ConfigurePool(cfg *pgxpool.Config) {
+	cfg.MaxConns = 5
+	if cfg.ConnConfig.RuntimeParams == nil {
+		cfg.ConnConfig.RuntimeParams = map[string]string{}
+	}
+	cfg.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
+	cfg.ConnConfig.RuntimeParams["statement_timeout"] = "5000"
+	cfg.ConnConfig.RuntimeParams["application_name"] = "reminx-api"
+}

@@ -1,6 +1,6 @@
 # Reminx API (Go)
 
-Read-only HTTP API over the Reminx database. M3. It runs locally only; it is not deployed.
+Read-only HTTP API over the Reminx database. M3. Not deployed yet; deploy plan: [`../docs/m3-deploy-plan.md`](../docs/m3-deploy-plan.md). Build: [`Dockerfile`](Dockerfile).
 
 - Contract: [`openapi.yaml`](openapi.yaml)
 - Plan: [`../docs/m3-plan.md`](../docs/m3-plan.md)
@@ -30,7 +30,12 @@ DATABASE_URL='postgres:///reminx_dev?host=/tmp' go run ./cmd/api
 | Variable | Default | Note |
 |---|---|---|
 | `DATABASE_URL` | — (required) | Secret. Never commit it. It is never logged. |
-| `PORT` | `8080` | |
+| `PORT` | `8080` | Railway sets it. |
+| `RATE_LIMIT_PER_MINUTE` | `60` | Requests per minute per client IP. `0` = no limit. Health checks are not limited. |
+| `CLIENT_IP_HEADER` | — | Header with the client IP from the proxy (for example `X-Forwarded-For`; the last entry is used). Empty = TCP peer address. |
+| `CORS_ORIGINS` | — | Comma-separated browser origins (for example `https://app.example.com`). Empty = no browser access from other sites. |
+
+Every database connection is read-only (`default_transaction_read_only=on`) with a 5 s `statement_timeout`.
 
 Stop with Ctrl+C (graceful shutdown, 10 s).
 

@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/revan1010/reminx/backend/internal/store"
 )
 
@@ -32,7 +34,9 @@ type listBody[T any] struct {
 
 // dbError sends a safe error for a failed query and logs the detail.
 func (a *api) dbError(w http.ResponseWriter, r *http.Request, err error) {
-	if errors.Is(err, context.DeadlineExceeded) {
+	var pgErr *pgconn.PgError
+	// 57014 = query_canceled (statement_timeout).
+	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &pgErr) && pgErr.Code == "57014") {
 		a.log.Warn("query timeout", "request_id", requestIDFrom(r.Context()), "path", r.URL.Path)
 		writeError(w, r, http.StatusGatewayTimeout, "timeout", "the database did not answer in time")
 		return
