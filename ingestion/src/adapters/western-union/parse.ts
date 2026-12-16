@@ -66,6 +66,22 @@ function speedLabel(raw: string): string | null {
   return raw || null;
 }
 
+/**
+ * WU reply codes that mean "this amount is outside what WU allows on this
+ * corridor" (seen live: P1017 RECEIVE AMOUNT NOT WITHIN LIMIT FOR THIS CORRIDOR,
+ * US-MX 10000). This is a provider rule, not a fault, so the adapter records
+ * it as a rejection and the run stays a success.
+ */
+const WU_AMOUNT_LIMIT_CODES: ReadonlySet<string> = new Set(['P1017']);
+
+export function amountLimitReason(json: unknown): string | null {
+  if (!isObj(json) || !isObj(json.response_status)) return null;
+  const s = json.response_status;
+  const code = String(s.code ?? '');
+  if (s.status === 0 || !WU_AMOUNT_LIMIT_CODES.has(code)) return null;
+  return `outside provider amount limit: ${code} ${String(s.message ?? '')}`.trim();
+}
+
 export function parseCatalog(json: unknown, task: QuoteTask, observedAt: Date, ev: { sourceRef: string }): NormalizedQuote[] {
   const root = obj(json, 'response');
   const status = isObj(root.response_status) ? root.response_status : {};

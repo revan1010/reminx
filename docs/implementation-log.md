@@ -321,3 +321,34 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - Because the repo is public, every file is scanned for secrets and personal data before the first push. The Railway password must never be in the repo.
 
 **Next:** M2 plan. The first commit and push need owner approval.
+
+## 2026-12-16 — M2 steps 1–3: first push, production migrations, hourly cron services
+
+**Step 1: git and first push**
+- `git init -b main`. `.gitignore` now also excludes `handoff.md` (local agent notes, owner decision), editor folders, `dist/`, `coverage/`, `tmp/`, `scratch/`.
+- Scan before the first commit: no secrets, no tokens, no password URLs. The `live-*` fixtures hold public response bodies only (no headers, no cookies).
+- First commit `fa2a9d1` (123 files), pushed to `revan1010/reminx` `main`.
+
+**Step 2: production migrations**
+- `reminx` had 0 tables. `npm run migrate` applied 0001–0004. Proof P1: 4 rows in `schema_migrations`, checksums equal to the repo files.
+
+**Step 3: cron services** (plan: `docs/m2-step3-plan.md`)
+- Railway can read the repo through the Railway GitHub app (owner action).
+- 4 services, all from GitHub `main`, root `/ingestion`, US East, restart Never, `DATABASE_URL` = a variable reference to Postgres with database `reminx` on the private network:
+
+| Service | Schedule (UTC) | Job |
+|---|---|---|
+| `reminx` (made in the dashboard; network fees) | `5 * * * *` | `network-fees` |
+| `ingest-fx` | `5 * * * *` | `fx` |
+| `ingest-remittance-wise` | `0 * * * *` | `remittance:wise` |
+| `ingest-remittance-wu` | `0 * * * *` | `remittance:western_union` |
+
+- Findings: Railway's default restart policy is On Failure × 10, but Railway says cron services have no restart policy. Config as code (`railway.json`) cannot be used by new services. IaC single-file `apply` deletes undeclared resources, so it is not used. Connecting a repo starts a build; a deploy does not start a job.
+- First triggered runs (commit `fa2a9d1`): network-fees success (9 req, 8 rows); fx success (18 req, 28 rows); Wise success (246 req, 324 rows, 204 rejected = Wise "method disabled"); WU partial (90 req, 1,193 rows, 1 error). No provider blocked Railway. 0 stuck runs. `reminx` size 10 MB.
+
+**Fix: WU amount limit**
+- The 1 WU error was US-MX 10000: `P1017 RECEIVE AMOUNT NOT WITHIN LIMIT FOR THIS CORRIDOR`, a WU rule. It made every WU run `partial` (exit 2, "Crashed" in Railway).
+- Now `amountLimitReason()` in `western-union/parse.ts` detects P1017, and the adapter returns it as a rejection (`validation_rejected`, reason kept). Other WU errors are unchanged.
+- Tests: 138 pass (2 new), 0 fail. Typecheck: 0 errors.
+
+**Next:** commit and push the fix (owner approval). Then M2 step 4 (backups), step 5 (retention), step 6 (evidence after a few hourly runs).

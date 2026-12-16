@@ -2,7 +2,7 @@
 // every payout service × fund-in combination.
 
 import type { AdapterContext, CollectResult, QuoteTask, RemittanceAdapter } from '../../core/contracts.ts';
-import { WU_PARSER_VERSION, buildCatalogBody, parseCatalog } from './parse.ts';
+import { WU_PARSER_VERSION, amountLimitReason, buildCatalogBody, parseCatalog } from './parse.ts';
 
 export const WU_CATALOG_URL = 'https://www.westernunion.com/wuconnect/prices/catalog';
 
@@ -20,6 +20,8 @@ export function createWesternUnionAdapter(options: { senderState: string }): Rem
           ctx.signal,
         ),
       );
+      const limit = amountLimitReason(r.json);
+      if (limit) return { quotes: [], rejections: [{ variantKey: null, reason: limit }], warnings: [] };
       const quotes = parseCatalog(r.json, task, observedAt, { sourceRef: `${r.sanitizedUrl}#sha256=${r.bodySha256}` });
       return { quotes, rejections: [], warnings: [] };
     },

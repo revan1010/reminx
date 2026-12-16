@@ -5,13 +5,13 @@ import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { createWesternUnionAdapter, wuFixtureFile } from '../src/adapters/western-union/index.ts';
-import { buildCatalogBody, parseCatalog, parseWuSpeed } from '../src/adapters/western-union/parse.ts';
+import { amountLimitReason, buildCatalogBody, parseCatalog, parseWuSpeed } from '../src/adapters/western-union/parse.ts';
 import { corridorByCode } from '../src/config.ts';
 import type { QuoteTask } from '../src/core/contracts.ts';
 import type { IngestError } from '../src/core/errors.ts';
 import { createFixtureHttpClient } from '../src/core/fixture-http.ts';
 import { validateQuote } from '../src/core/validate.ts';
-import { noRetry } from './helpers/scripted-http.ts';
+import { createScriptedHttp, noRetry } from './helpers/scripted-http.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIX = path.join(here, 'fixtures/western-union');
@@ -71,6 +71,14 @@ describe('western union parse', () => {
     assert.throws(() => parseCatalog(hard, task, at, ev), (e: IngestError) => e.category === 'provider_error');
   });
 
+  test('amount limit reply (P1017) is detected; other errors and OK replies are not', () => {
+    const limit = { response_status: { status: -1, code: 'P1017', message: 'ERROR.RECEIVE AMOUNT NOT WITHIN LIMIT FOR THIS CORRIDOR' } };
+    assert.equal(amountLimitReason(limit), 'outside provider amount limit: P1017 ERROR.RECEIVE AMOUNT NOT WITHIN LIMIT FOR THIS CORRIDOR');
+    assert.equal(amountLimitReason({ response_status: { status: 2, code: 'E1', message: 'corridor not served' } }), null);
+    assert.equal(amountLimitReason(load()), null);
+    assert.equal(amountLimitReason(null), null);
+  });
+
   test('speed codes', () => {
     assert.deepEqual(parseWuSpeed('0'), { min: 0, max: 0 });
     assert.deepEqual(parseWuSpeed('4'), { min: 5760, max: 5760 });
@@ -93,5 +101,19 @@ describe('western union adapter', () => {
     assert.equal(http.requestCount, 1);
     assert.equal(r.quotes.length, 5);
     assert.match(r.quotes[0]!.sourceRef, /^fixture:\/\/western-union\/synthetic-wu-usd-inr-100\.json#sha256=/);
+  });
+
+  test('an amount over the WU limit becomes a rejection, not an error', async () => {
+    const http = createScriptedHttp({
+      wu_catalog: [{ json: { response_status: { status: -1, code: 'P1017', message: 'ERROR.RECEIVE AMOUNT NOT WITHIN LIMIT FOR THIS CORRIDOR' } } }],
+    });
+    const r = await createWesternUnionAdapter({ senderState: 'MA' }).collect(
+      { corridor: corridorByCode('US-MX'), amount: '10000' },
+      { http, signal: new AbortController().signal, now: () => at, retry: noRetry },
+    );
+    assert.equal(http.requestCount, 1);
+    assert.equal(r.quotes.length, 0);
+    assert.equal(r.warnings.length, 0);
+    assert.deepEqual(r.rejections, [{ variantKey: null, reason: 'outside provider amount limit: P1017 ERROR.RECEIVE AMOUNT NOT WITHIN LIMIT FOR THIS CORRIDOR' }]);
   });
 });
