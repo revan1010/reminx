@@ -366,3 +366,15 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - Restore guide: `backup/README.md`.
 
 **Next:** M2 step 5 (retention plan), step 6 (evidence after more hourly runs).
+
+## 2026-12-16 — M2 step 5 done; M3 step 1 (Go API skeleton)
+
+**M2 step 5 (retention plan):** baseline 12 MB at 19:17 UTC; projection about 31 MB/day (about 0.95 GB/month). Owner decision: no action now; archive job (option C) in about February 2027 or at 2.5 GB. Plan: `docs/m2-step5-retention-plan.md`.
+
+**M3 started** (owner approval). Plan: `docs/m3-plan.md`. Dependency: `github.com/jackc/pgx/v5` v5.13.0 (owner approved the download).
+
+**Step 1:** `backend/` Go module.
+- `cmd/api/main.go`: config from the environment (`DATABASE_URL`, `PORT`), pgx pool (5 connections), server timeouts, graceful shutdown, JSON logs in UTC. The database URL is never logged.
+- `internal/httpapi`: `GET /healthz`, `GET /readyz` (2 s database timeout); one error format `{"error":{"code","message","request_id"}}` for 404, 405, 500 and 503; `X-Request-Id` on every response; `nosniff` and `no-store` headers.
+- `internal/testdb`: a temporary local PostgreSQL database per test, with all migrations; dropped after the test.
+- Tests: 9 pass (`go test ./...`), `go vet` clean, `gofmt` clean. Manual run: `/readyz` 200, `POST /readyz` 405 in the error format.
