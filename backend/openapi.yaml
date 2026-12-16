@@ -151,6 +151,39 @@ paths:
         "500": { $ref: "#/components/responses/Error" }
         "504": { $ref: "#/components/responses/Error" }
 
+  /v1/compare:
+    post:
+      summary: Compare and rank the latest quotes for one corridor and one amount (M4).
+      description: |
+        Deterministic. For each quote, with B = sender_total, R = recipient_amount and
+        F = reference rate (destination units per source unit):
+        effective_rate = R / B; benchmark_recipient = B × F;
+        implied_cost_pct = 100 × (1 − R / (B × F)); implied_cost = B − R / F (source currency).
+
+        Results are ranked by effective_rate (highest first), then recipient amount, then quote id.
+        Quotes that cannot be compared are in `excluded`, with a reason. The reference rate must be
+        within `reference_window_hours` of the quote. implied_cost is a benchmark estimate, not the
+        provider fee. Quotes are indicative. Nothing is stored. No query parameters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CompareRequest" }
+      responses:
+        "200":
+          description: Ranked results and excluded quotes. Empty lists when no quote matches.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CompareResponse" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "504": { $ref: "#/components/responses/Error" }
+
 components:
   parameters:
     Corridor:
@@ -190,7 +223,7 @@ components:
 
   responses:
     Error:
-      description: Error. Codes include invalid_parameter, unknown_corridor, not_found, method_not_allowed, rate_limited (429, with Retry-After), timeout, database_unavailable, internal_error.
+      description: Error. Codes include invalid_parameter, invalid_body, unsupported_media_type, body_too_large, too_many_quotes, unknown_corridor, not_found, method_not_allowed, rate_limited (429, with Retry-After), timeout, database_unavailable, internal_error.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -334,3 +367,71 @@ components:
       properties:
         code: { type: string }
         category: { type: string }
+    CompareRequest:
+      type: object
+      additionalProperties: false
+      required: [corridor, amount]
+      properties:
+        corridor: { type: string, description: "Corridor code, like US-IN (not case-sensitive)." }
+        amount: { $ref: "#/components/schemas/AmountParam" }
+        provider: { type: string, description: "Provider slug, like wise." }
+        pay_in: { type: array, maxItems: 10, items: { type: string }, description: "Pay-in categories, like bank_account. Empty: all." }
+        pay_out: { type: array, maxItems: 10, items: { type: string }, description: "Pay-out categories, like bank_deposit. Empty: all." }
+        include_stale: { type: boolean, default: false, description: "Rank stale quotes too (flag stale)." }
+    CompareResponse:
+      type: object
+      required: [checked_at, corridor, amount, stale_after_hours, reference_window_hours, reference, results, excluded, notes]
+      properties:
+        checked_at: { type: string, format: date-time }
+        corridor: { type: string }
+        amount: { type: string }
+        stale_after_hours: { type: number }
+        reference_window_hours: { type: number }
+        reference:
+          oneOf:
+            - { $ref: "#/components/schemas/Reference" }
+            - { type: "null" }
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/CompareResult" }
+        excluded:
+          type: array
+          items: { $ref: "#/components/schemas/Excluded" }
+        notes: { type: array, items: { type: string } }
+    Reference:
+      type: object
+      required: [id, source, base, quote, rate, is_fallback, provider_timestamp, observed_at, run_id]
+      properties:
+        id: { type: integer, description: "fx_reference_rates row id; use it as evidence." }
+        source: { type: string }
+        base: { type: string }
+        quote: { type: string }
+        rate: { $ref: "#/components/schemas/Decimal" }
+        is_fallback: { type: boolean, description: "true: the daily fallback source was used." }
+        provider_timestamp: { type: [string, "null"], format: date-time }
+        observed_at: { type: string, format: date-time }
+        run_id: { type: string, format: uuid }
+    CompareResult:
+      type: object
+      required: [rank, quote_id, effective_rate, benchmark_recipient, implied_cost_pct, implied_cost, flags, quote]
+      properties:
+        rank: { type: integer, minimum: 1 }
+        quote_id: { type: integer }
+        effective_rate: { $ref: "#/components/schemas/Decimal" }
+        benchmark_recipient: { $ref: "#/components/schemas/Decimal" }
+        implied_cost_pct: { $ref: "#/components/schemas/Decimal" }
+        implied_cost: { $ref: "#/components/schemas/Decimal" }
+        flags:
+          type: array
+          items: { type: string, enum: [stale, negative_cost, outlier, reference_fallback] }
+        quote: { $ref: "#/components/schemas/Quote" }
+    Excluded:
+      type: object
+      required: [quote_id, provider, variant, reason]
+      properties:
+        quote_id: { type: integer }
+        provider: { type: string }
+        variant: { type: string }
+        reason:
+          type: string
+          enum: [currency_mismatch, quality_not_ok, stale, sender_total_unknown, invalid_amount, no_reference_rate, reference_out_of_window]

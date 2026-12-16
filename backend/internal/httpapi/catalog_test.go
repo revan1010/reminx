@@ -165,6 +165,12 @@ func (f fakeReader) DataStatus(context.Context) ([]store.JobStatus, error)   { r
 func (f fakeReader) QuoteHistory(context.Context, store.HistoryFilter) ([]store.Quote, error) {
 	return nil, f.err
 }
+func (f fakeReader) CompareQuotes(context.Context, store.CompareFilter) ([]store.Quote, error) {
+	return nil, f.err
+}
+func (f fakeReader) LatestReference(context.Context, string, string, time.Duration) (*store.FXRate, error) {
+	return nil, f.err
+}
 func (f fakeReader) LatestQuotes(context.Context, store.LatestFilter) ([]store.Quote, error) {
 	return nil, f.err
 }

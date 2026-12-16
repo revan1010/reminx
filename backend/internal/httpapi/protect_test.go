@@ -76,7 +76,7 @@ func TestCORS(t *testing.T) {
 	req.Header.Set("Access-Control-Request-Method", "GET")
 	pre := httptest.NewRecorder()
 	h.ServeHTTP(pre, req)
-	if pre.Code != http.StatusNoContent || pre.Header().Get("Access-Control-Allow-Methods") != "GET, HEAD" {
+	if pre.Code != http.StatusNoContent || pre.Header().Get("Access-Control-Allow-Methods") != "GET, HEAD, POST" {
 		t.Fatalf("preflight: %d %v", pre.Code, pre.Header())
 	}
 

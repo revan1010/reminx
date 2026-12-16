@@ -2,7 +2,7 @@ package httpapi
 
 import "net/http"
 
-// withCORS lets browsers on the listed origins call the API (GET only).
+// withCORS lets browsers on the listed origins call the API (GET, and POST with a JSON body).
 // With no origins, it sends no CORS headers, so browsers on other sites
 // cannot read the responses.
 func withCORS(origins []string, next http.Handler) http.Handler {
@@ -23,8 +23,8 @@ func withCORS(origins []string, next http.Handler) http.Handler {
 		w.Header().Set("Access-Control-Allow-Origin", origin)
 		w.Header().Set("Access-Control-Expose-Headers", "X-Request-Id, Retry-After")
 		if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
-			w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD")
-			w.Header().Set("Access-Control-Allow-Headers", "X-Request-Id")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, POST")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Request-Id")
 			w.Header().Set("Access-Control-Max-Age", "600")
 			w.WriteHeader(http.StatusNoContent)
 			return

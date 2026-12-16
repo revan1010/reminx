@@ -16,8 +16,28 @@ Read-only HTTP API over the Reminx database. M3. Live on Railway: `https://api-p
 | `GET /v1/data-status` | Newest run, last success and `stale` per job. |
 | `GET /v1/quotes?corridor=US-IN` | The latest quote per provider, amount and variant (last 7 days). |
 | `GET /v1/quotes/history?corridor=US-IN&amount=100` | Quotes in a time range (default 24 hours, maximum 31 days), newest first. |
+| `POST /v1/compare` | Ranked comparison for one corridor and amount (M4). JSON body, for example `{"corridor":"US-IN","amount":"100"}`. See below. |
 
 Rules: money is a decimal string; `null` means unknown; times are UTC; only live data; errors are `{"error": {"code", "message", "request_id"}}`; pages use `limit` (1–200, default 50) and `cursor` (`next_cursor` of the previous page).
+
+## Compare (M4)
+
+`POST /v1/compare` takes the latest quote per provider and variant, and a reference FX rate (USD → destination). For each quote, with B = sender total, R = recipient amount and F = reference rate:
+
+| Field | Formula |
+|---|---|
+| `effective_rate` | R / B |
+| `benchmark_recipient` | B × F |
+| `implied_cost_pct` | 100 × (1 − R / (B × F)) |
+| `implied_cost` | B − R / F (source currency) |
+
+- Rank: `effective_rate`, highest first. This is fair for "fee inside" and "fee on top" quotes.
+- Not comparable → `excluded`, with a reason (stale, unknown sender total, no reference rate within 2 h, …).
+- `implied_cost` is a benchmark estimate, not the provider fee. Nothing is stored. Exact math: `internal/engine`.
+
+```bash
+curl -s -X POST localhost:8080/v1/compare -H 'Content-Type: application/json' -d '{"corridor":"US-IN","amount":"100"}'
+```
 
 ## Run
 
@@ -56,5 +76,6 @@ go test ./...
 | `cmd/api/` | Start, config, database pool, graceful shutdown |
 | `internal/config/` | Environment settings |
 | `internal/httpapi/` | Routes, handlers, parameter checks, middleware (request ID, logs, errors) |
+| `internal/engine/` | Comparison math (pure, exact `math/big`), golden tests |
 | `internal/store/` | Read-only, parameterized SQL (pgx v5) |
 | `internal/testdb/` | Temporary test database |

@@ -489,3 +489,19 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - Exclusions with a reason: `currency_mismatch`, `quality_not_ok`, `stale`, `sender_total_unknown`, `invalid_amount`, `no_reference_rate`, `reference_out_of_window`. Flags: `stale`, `negative_cost`, `outlier` (|cost| > 20 %), `reference_fallback`.
 - Tests: 8 new (golden cases computed in Python decimal, not with the engine: no fee, fee on top, fee inside, FX spread, negative cost, outlier, design §9 example, exclusions, stale, reference problems, ranking with ties and the production US-IN example, determinism, decimal parsing). `go test ./...` passes; `go vet` and `gofmt` clean.
 - Check: the WU case 102.99 → 9,000 at F = 90 gives an implied cost of exactly 2.99 USD, the same as the fee. So the formula does not double-count.
+
+## 2026-12-16 — M4 step 2: store queries (offline)
+
+- `backend/internal/store/compare.go`:
+  - `CompareQuotes`: the newest live quote per (provider, variant) for one corridor and one amount, since a given time. Filters: provider, pay-in categories, pay-out categories. Stale and not-`ok` quotes are returned too, so the engine can exclude them with a reason. Uses the existing `quote_observations_latest_idx`.
+  - `LatestReference`: the reference rate for one currency pair. Among live rows observed within the window of the newest row, a primary rate is preferred to a fallback rate, then the newest. No row → `nil`, no error.
+- Tests: 2 new integration tests on a temporary local database (latest per variant, other amount, other corridor, fixture data, old data, filters, limit, unknown corridor, unknown sender total kept as `nil`; reference: none, only an old primary → newest fallback, primary in the window preferred). `go test ./...` passes; `go vet` and `gofmt` clean; no test database left.
+- Production note: the API user `reminx_api` cannot read `fx_reference_rates` yet. Step 5 needs the `GRANT` (production write, owner approval).
+
+## 2026-12-16 — M4 step 3: POST /v1/compare (offline)
+
+- `backend/internal/httpapi/compare.go`: `POST /v1/compare`. JSON body: `corridor`, `amount` (required, decimal string), `provider`, `pay_in` and `pay_out` categories (at most 10 each), `include_stale`. Strict checks: `application/json` only (415), body at most 4 KB (413), unknown fields, a second JSON object, numbers for `amount`, and query parameters are refused (400). More than 500 candidate quotes → 422 `too_many_quotes`.
+- Response: `reference` (rate, source, time, row `id`, `is_fallback`), ranked `results` (rank, effective rate, benchmark recipient, implied cost % and amount, flags, and the full quote), `excluded` (quote id, provider, variant, reason), `notes`. Nothing is stored.
+- 405 for a wrong method now sends the right `Allow` header (`GET, HEAD` or `POST`). CORS (only when `CORS_ORIGINS` is set) allows `POST` and the `Content-Type` header.
+- `openapi.yaml`: `/v1/compare` and the schemas `CompareRequest`, `CompareResponse`, `Reference`, `CompareResult`, `Excluded`. `backend/README.md`: endpoint, formulas, example.
+- Tests: 3 new (full flow on a temporary database: no reference rate, ranking Wise above WU with the production-like values, exclusions, filters, `include_stale`, no match, unknown corridor; 18 validation cases and 405; database errors 500 and 504 without SQL text). CORS test updated. `go test ./...` passes; `go vet` and `gofmt` clean; no test database left.

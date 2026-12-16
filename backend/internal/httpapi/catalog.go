@@ -25,6 +25,8 @@ type Reader interface {
 	DataStatus(ctx context.Context) ([]store.JobStatus, error)
 	LatestQuotes(ctx context.Context, f store.LatestFilter) ([]store.Quote, error)
 	QuoteHistory(ctx context.Context, f store.HistoryFilter) ([]store.Quote, error)
+	CompareQuotes(ctx context.Context, f store.CompareFilter) ([]store.Quote, error)
+	LatestReference(ctx context.Context, base, quote string, window time.Duration) (*store.FXRate, error)
 }
 
 // listBody is the response format for lists: {"data": [...]}.

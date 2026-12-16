@@ -67,11 +67,12 @@ func (a *api) routes(d Deps) []route {
 		{"GET /v1/data-status", a.dataStatus},
 		{"GET /v1/quotes", a.quotes},
 		{"GET /v1/quotes/history", a.quoteHistory},
+		{"POST /v1/compare", a.compare},
 	}
 }
 
 // withErrorFormat sends 404 and 405 in the API error format, not the
-// plain-text default of http.ServeMux. All routes are GET (and HEAD).
+// plain-text default of http.ServeMux. Routes are GET (and HEAD) or POST.
 func withErrorFormat(mux *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, pattern := mux.Handler(r); pattern != "" {
@@ -79,11 +80,16 @@ func withErrorFormat(mux *http.ServeMux) http.Handler {
 			return
 		}
 		probe := r.Clone(r.Context())
-		probe.Method = http.MethodGet
-		if _, pattern := mux.Handler(probe); pattern != "" {
-			w.Header().Set("Allow", "GET, HEAD")
-			writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
-			return
+		for _, m := range []struct{ method, allow string }{
+			{http.MethodGet, "GET, HEAD"},
+			{http.MethodPost, "POST"},
+		} {
+			probe.Method = m.method
+			if _, pattern := mux.Handler(probe); pattern != "" {
+				w.Header().Set("Allow", m.allow)
+				writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
+				return
+			}
 		}
 		writeError(w, r, http.StatusNotFound, "not_found", "route not found")
 	})
