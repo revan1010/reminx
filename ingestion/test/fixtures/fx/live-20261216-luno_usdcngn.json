@@ -1,0 +1,50 @@
+{
+  "_fixture": {
+    "kind": "live",
+    "capturedAt": "2026-12-16T04:46:01.257Z",
+    "endpoint": "luno_usdcngn",
+    "url": "https://api.luno.com/api/1/orderbook_top",
+    "bodySha256": "121d8613a276b13a80dfb2c2e2af7fb184b05b9fc0fd2c0a4b78e389dec007b6"
+  },
+  "timestamp": 1797396361209,
+  "asks": [
+    {
+      "price": "1600",
+      "volume": "83.75"
+    },
+    {
+      "price": "1710",
+      "volume": "363.68"
+    }
+  ],
+  "bids": [
+    {
+      "price": "1500",
+      "volume": "0.01"
+    },
+    {
+      "price": "1350",
+      "volume": "1.11"
+    },
+    {
+      "price": "1331",
+      "volume": "948"
+    },
+    {
+      "price": "1330",
+      "volume": "9.94"
+    },
+    {
+      "price": "1320",
+      "volume": "80.58"
+    },
+    {
+      "price": "1308.99",
+      "volume": "49.66"
+    },
+    {
+      "price": "1250",
+      "volume": "203.58"
+    }
+  ]
+}

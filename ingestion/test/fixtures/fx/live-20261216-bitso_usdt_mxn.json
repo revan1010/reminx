@@ -1,0 +1,518 @@
+{
+  "_fixture": {
+    "kind": "live",
+    "capturedAt": "2026-12-16T04:45:48.494Z",
+    "endpoint": "bitso_usdt_mxn",
+    "url": "https://api.bitso.com/v3/order_book",
+    "bodySha256": "9cd349d625c27f34c6df74df7b373770dfb5391567bd9efeead6afe533d909bb"
+  },
+  "payload": {
+    "updated_at": "2026-12-16T04:45:48+00:00",
+    "sequence": "516602574",
+    "bids": [
+      {
+        "book": "usdt_mxn",
+        "price": "19.895",
+        "amount": "8619.61173534"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.894",
+        "amount": "40421.40"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.885",
+        "amount": "2377.45"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.884",
+        "amount": "1106.25"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.881",
+        "amount": "65500"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.879",
+        "amount": "100"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.862",
+        "amount": "0.55326426"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.851",
+        "amount": "1705.84"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.85",
+        "amount": "493.87"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.842",
+        "amount": "0.55382137"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.823",
+        "amount": "2019.54"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.822",
+        "amount": "150430"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.82",
+        "amount": "3042.37"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.81",
+        "amount": "15.14"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.801",
+        "amount": "3427.07"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.8",
+        "amount": "5168.30"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.78",
+        "amount": "15.16"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.75",
+        "amount": "127.45"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.702",
+        "amount": "20.31"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.7",
+        "amount": "7506.10"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.682",
+        "amount": "5090.53"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.674",
+        "amount": "77"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.54",
+        "amount": "1000"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.534",
+        "amount": "1535.78"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.51",
+        "amount": "1.02"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.502",
+        "amount": "20.52"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.5",
+        "amount": "8673.22"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.495",
+        "amount": "512.95"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.48",
+        "amount": "1000"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.46",
+        "amount": "1.21"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.34",
+        "amount": "1000"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.327",
+        "amount": "5.12"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.3",
+        "amount": "5130.14"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.2",
+        "amount": "114.59"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.11",
+        "amount": "50"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.001",
+        "amount": "26.32"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19",
+        "amount": "32052.63"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "18.9",
+        "amount": "34835.631215"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "18.8",
+        "amount": "1000"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "18.684",
+        "amount": "3.04"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "18.6",
+        "amount": "107.53"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "18.5",
+        "amount": "10"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "18.401",
+        "amount": "16.3"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "18.376",
+        "amount": "2176.76"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "18.375",
+        "amount": "21.76"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "18.358",
+        "amount": "16.34"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "18.301",
+        "amount": "13.66"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "18.201",
+        "amount": "13.73"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "18.2",
+        "amount": "56.91428571"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "18.16",
+        "amount": "100"
+      }
+    ],
+    "asks": [
+      {
+        "book": "usdt_mxn",
+        "price": "19.898",
+        "amount": "758.01644"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.899",
+        "amount": "16183.28"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.901",
+        "amount": "65500"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.902",
+        "amount": "1091.74"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.903",
+        "amount": "124780"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.904",
+        "amount": "100"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.922",
+        "amount": "0.5521534"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.938",
+        "amount": "790.76"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.939",
+        "amount": "664.28"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.942",
+        "amount": "0.55159964"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.949",
+        "amount": "808.32"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.95",
+        "amount": "1758"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.96",
+        "amount": "200"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.978",
+        "amount": "1.42"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.979",
+        "amount": "1056.33"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.98",
+        "amount": "1261.13"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "19.99",
+        "amount": "5000"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20",
+        "amount": "300.38"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.05",
+        "amount": "1000"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.09",
+        "amount": "1992.95"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.1",
+        "amount": "3766.33"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.11",
+        "amount": "5005.49"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.239",
+        "amount": "1280"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.26",
+        "amount": "0.63"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.44",
+        "amount": "122"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.482",
+        "amount": "2500"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.5",
+        "amount": "189.3168"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.55",
+        "amount": "1"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.587",
+        "amount": "5.7"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.6",
+        "amount": "52.90415"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.7",
+        "amount": "58.30511671"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.75",
+        "amount": "120"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.768",
+        "amount": "53.58"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.794",
+        "amount": "2"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.8",
+        "amount": "57.48685"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.87",
+        "amount": "20.61"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.899",
+        "amount": "2500"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "20.9",
+        "amount": "1050.2475"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "21",
+        "amount": "4155.61548395"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "21.027",
+        "amount": "1"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "21.1",
+        "amount": "13.02"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "21.213",
+        "amount": "44.43"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "21.238",
+        "amount": "14.35"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "21.25",
+        "amount": "120"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "21.3",
+        "amount": "3.73"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "21.35",
+        "amount": "109.61"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "21.5",
+        "amount": "189.32"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "21.75",
+        "amount": "135.91"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "21.85",
+        "amount": "22.67"
+      },
+      {
+        "book": "usdt_mxn",
+        "price": "21.864",
+        "amount": "125.1"
+      }
+    ]
+  },
+  "success": true
+}

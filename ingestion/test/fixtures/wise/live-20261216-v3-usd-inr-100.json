@@ -1,0 +1,1262 @@
+{
+  "_fixture": {
+    "kind": "live",
+    "capturedAt": "2026-12-16T04:33:21.709Z",
+    "endpoint": "wise_v3",
+    "url": "https://wise.com/gateway/v3/quotes/",
+    "bodySha256": "7df82242308ccc7bf5d0e5fd494954968e7a06e27c7244cd4228b861937eb57c"
+  },
+  "sourceAmount": 100,
+  "guaranteedTargetAmountAllowed": false,
+  "targetAmountAllowed": true,
+  "preferredPayIn": "BANK_TRANSFER",
+  "paymentOptions": [
+    {
+      "formattedEstimatedDelivery": "in 11 hours",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.075,
+      "estimatedDelivery": "2026-12-16T15:20:00Z",
+      "payIn": "BANK_TRANSFER",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 7.5,
+            "currency": "USD",
+            "label": "7.50 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 6.11,
+              "currency": "USD",
+              "label": "6.11 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.39,
+              "currency": "USD",
+              "label": "1.39 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 92.5000062713307,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.39,
+        "payIn": 6.11,
+        "discount": 0,
+        "total": 7.5,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8516.71,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.0263,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "DEBIT",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 2.63,
+            "currency": "USD",
+            "label": "2.63 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 1.22,
+              "currency": "USD",
+              "label": "1.22 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.41,
+              "currency": "USD",
+              "label": "1.41 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 97.37006349499754,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.41,
+        "payIn": 1.22,
+        "discount": 0,
+        "total": 2.63,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8965.1,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.0747,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "CREDIT",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 7.47,
+            "currency": "USD",
+            "label": "7.47 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 6.08,
+              "currency": "USD",
+              "label": "6.08 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.39,
+              "currency": "USD",
+              "label": "1.39 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 92.53013151070341,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.39,
+        "payIn": 6.08,
+        "discount": 0,
+        "total": 7.47,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8519.47,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.075,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "MC_BUSINESS_CREDIT",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 7.5,
+            "currency": "USD",
+            "label": "7.50 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 6.11,
+              "currency": "USD",
+              "label": "6.11 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.39,
+              "currency": "USD",
+              "label": "1.39 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 92.4998304692228,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.39,
+        "payIn": 6.11,
+        "discount": 0,
+        "total": 7.5,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8516.71,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.0263,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "MC_DEBIT_OR_PREPAID",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 2.63,
+            "currency": "USD",
+            "label": "2.63 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 1.22,
+              "currency": "USD",
+              "label": "1.22 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.41,
+              "currency": "USD",
+              "label": "1.41 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 97.37006349499754,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.41,
+        "payIn": 1.22,
+        "discount": 0,
+        "total": 2.63,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8965.1,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.0434,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "INT_DEBIT_WITH_EUROPEAN_CARD",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 4.34,
+            "currency": "USD",
+            "label": "4.34 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 2.93,
+              "currency": "USD",
+              "label": "2.93 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.41,
+              "currency": "USD",
+              "label": "1.41 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 95.66035963532214,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.41,
+        "payIn": 2.93,
+        "discount": 0,
+        "total": 4.34,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8807.66,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.049,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "MC_BUSINESS_DEBIT",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 4.9,
+            "currency": "USD",
+            "label": "4.90 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 3.5,
+              "currency": "USD",
+              "label": "3.50 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.4,
+              "currency": "USD",
+              "label": "1.40 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 95.10962450715506,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.4,
+        "payIn": 3.5,
+        "discount": 0,
+        "total": 4.9,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8756.09,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.0747,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "MC_CREDIT",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 7.47,
+            "currency": "USD",
+            "label": "7.47 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 6.08,
+              "currency": "USD",
+              "label": "6.08 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.39,
+              "currency": "USD",
+              "label": "1.39 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 92.53013151070341,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.39,
+        "payIn": 6.08,
+        "discount": 0,
+        "total": 7.47,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8519.47,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.062,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "INTERNATIONAL_CREDIT",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 6.2,
+            "currency": "USD",
+            "label": "6.20 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 4.81,
+              "currency": "USD",
+              "label": "4.81 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.39,
+              "currency": "USD",
+              "label": "1.39 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 93.79970156479766,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.39,
+        "payIn": 4.81,
+        "discount": 0,
+        "total": 6.2,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8636.4,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.0778,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "VISA_BUSINESS_CREDIT",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 7.78,
+            "currency": "USD",
+            "label": "7.78 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 6.39,
+              "currency": "USD",
+              "label": "6.39 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.39,
+              "currency": "USD",
+              "label": "1.39 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 92.22942437167254,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.39,
+        "payIn": 6.39,
+        "discount": 0,
+        "total": 7.78,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8490.93,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.0657,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "VISA_CREDIT",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 6.57,
+            "currency": "USD",
+            "label": "6.57 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 5.18,
+              "currency": "USD",
+              "label": "5.18 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.39,
+              "currency": "USD",
+              "label": "1.39 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 93.4300834687836,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.39,
+        "payIn": 5.18,
+        "discount": 0,
+        "total": 6.57,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8602.33,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.0263,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "VISA_DEBIT_OR_PREPAID",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 2.63,
+            "currency": "USD",
+            "label": "2.63 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 1.22,
+              "currency": "USD",
+              "label": "1.22 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.41,
+              "currency": "USD",
+              "label": "1.41 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 97.37006349499754,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.41,
+        "payIn": 1.22,
+        "discount": 0,
+        "total": 2.63,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8965.1,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.0293,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "VISA_BUSINESS_DEBIT",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 2.93,
+            "currency": "USD",
+            "label": "2.93 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 1.52,
+              "currency": "USD",
+              "label": "1.52 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.41,
+              "currency": "USD",
+              "label": "1.41 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 97.06996670811492,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.41,
+        "payIn": 1.52,
+        "discount": 0,
+        "total": 2.93,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8937.48,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.0263,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "CARD",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 2.63,
+            "currency": "USD",
+            "label": "2.63 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 1.22,
+              "currency": "USD",
+              "label": "1.22 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.41,
+              "currency": "USD",
+              "label": "1.41 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 97.37006349499754,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.41,
+        "payIn": 1.22,
+        "discount": 0,
+        "total": 2.63,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8965.1,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.0263,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "MAESTRO",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 2.63,
+            "currency": "USD",
+            "label": "2.63 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 1.22,
+              "currency": "USD",
+              "label": "1.22 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.41,
+              "currency": "USD",
+              "label": "1.41 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 97.37006349499754,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.41,
+        "payIn": 1.22,
+        "discount": 0,
+        "total": 2.63,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8965.1,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.0747,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "APPLE_PAY",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 7.47,
+            "currency": "USD",
+            "label": "7.47 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 6.08,
+              "currency": "USD",
+              "label": "6.08 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.39,
+              "currency": "USD",
+              "label": "1.39 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 92.53013151070341,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.39,
+        "payIn": 6.08,
+        "discount": 0,
+        "total": 7.47,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8519.47,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.062,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "INTERNATIONAL_DEBIT",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 6.2,
+            "currency": "USD",
+            "label": "6.20 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 4.81,
+              "currency": "USD",
+              "label": "4.81 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.39,
+              "currency": "USD",
+              "label": "1.39 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 93.79970156479766,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.39,
+        "payIn": 4.81,
+        "discount": 0,
+        "total": 6.2,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8636.4,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.0434,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "payIn": "INT_CREDIT_WITH_EUROPEAN_CARD",
+      "price": {
+        "priceSetId": 5529,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 4.34,
+            "currency": "USD",
+            "label": "4.34 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 2.93,
+              "currency": "USD",
+              "label": "2.93 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.41,
+              "currency": "USD",
+              "label": "1.41 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 95.66035963532214,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.41,
+        "payIn": 2.93,
+        "discount": 0,
+        "total": 4.34,
+        "priceSetId": 5529,
+        "partner": 0
+      },
+      "disabled": false,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 8807.66,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    },
+    {
+      "formattedEstimatedDelivery": "in seconds",
+      "estimatedDeliveryDelays": [],
+      "allowedProfileTypes": [
+        "PERSONAL",
+        "BUSINESS"
+      ],
+      "feePercentage": 0.0101,
+      "estimatedDelivery": "2026-12-16T04:33:21Z",
+      "disabledReason": {
+        "code": "error.payInmethod.disabled",
+        "message": "Sorry, using a multi currency account is currently not available in your country. Please choose another payment method.",
+        "arguments": []
+      },
+      "payIn": "BALANCE",
+      "price": {
+        "priceSetId": 5530,
+        "total": {
+          "type": "TOTAL",
+          "label": "Total fees",
+          "value": {
+            "amount": 1.01,
+            "currency": "USD",
+            "label": "1.01 USD"
+          }
+        },
+        "items": [
+          {
+            "type": "PAYIN",
+            "label": "fee",
+            "value": {
+              "amount": 0,
+              "currency": "USD",
+              "label": "0 USD"
+            }
+          },
+          {
+            "type": "TRANSFERWISE",
+            "label": "Our fee",
+            "value": {
+              "amount": 1.01,
+              "currency": "USD",
+              "label": "1.01 USD"
+            }
+          }
+        ],
+        "priceDecisionReferenceId": "89f48163-2be1-4117-90c6-6618a858d46f",
+        "calculatedOn": {
+          "unroundedAmountToConvert": {
+            "amount": 98.9900178464241,
+            "currency": "USD"
+          }
+        }
+      },
+      "fee": {
+        "transferwise": 1.01,
+        "payIn": 0,
+        "discount": 0,
+        "total": 1.01,
+        "priceSetId": 5530,
+        "partner": 0
+      },
+      "disabled": true,
+      "payOut": "BANK_TRANSFER",
+      "sourceAmount": 100,
+      "targetAmount": 9114.26,
+      "sourceCurrency": "USD",
+      "targetCurrency": "INR"
+    }
+  ],
+  "notices": [],
+  "transferFlowConfig": {
+    "highAmount": {
+      "showFeePercentage": false,
+      "trackAsHighAmountSender": false,
+      "showEducationStep": false,
+      "offerPrefundingOption": false,
+      "overLimitThroughCs": false,
+      "overLimitThroughWiseAccount": false
+    }
+  },
+  "rateTimestamp": "2026-12-16T04:33:02Z",
+  "clientId": "unknown",
+  "rateExpirationTime": "2026-12-16T22:59:59Z",
+  "guaranteedTargetAmount": false,
+  "providedAmountType": "SOURCE",
+  "rate": 92.0725,
+  "createdTime": "2026-12-16T04:33:21Z",
+  "rateType": "FIXED",
+  "payOut": "BANK_TRANSFER",
+  "funding": "POST",
+  "sourceCurrency": "USD",
+  "targetCurrency": "INR",
+  "status": "PENDING",
+  "expirationTime": "2026-12-16T05:03:21Z",
+  "type": "REGULAR"
+}

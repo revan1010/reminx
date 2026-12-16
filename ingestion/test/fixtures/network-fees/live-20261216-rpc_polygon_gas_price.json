@@ -1,0 +1,12 @@
+{
+  "_fixture": {
+    "kind": "live",
+    "capturedAt": "2026-12-16T04:53:05.931Z",
+    "endpoint": "rpc_polygon_gas_price",
+    "url": "https://polygon-bor-rpc.publicnode.com",
+    "bodySha256": "0e154a183c19aaa82b3e13d030d525c44d2abfc2f4dc1d16071061089be5d127"
+  },
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": "0x400746fe00"
+}

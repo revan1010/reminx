@@ -1,0 +1,14 @@
+{
+  "_fixture": {
+    "kind": "live",
+    "capturedAt": "2026-12-16T04:53:09.943Z",
+    "endpoint": "mempool_fees",
+    "url": "https://mempool.space/api/v1/fees/recommended",
+    "bodySha256": "bbf56e373f33dab2702bcdde95bd1417ba44e0416b52ebe7403622bf007daeac"
+  },
+  "fastestFee": 3,
+  "halfHourFee": 1,
+  "hourFee": 1,
+  "economyFee": 1,
+  "minimumFee": 1
+}

@@ -1,0 +1,12 @@
+{
+  "_fixture": {
+    "kind": "live",
+    "capturedAt": "2026-12-16T04:53:04.400Z",
+    "endpoint": "rpc_ethereum_gas_price",
+    "url": "https://ethereum-rpc.publicnode.com",
+    "bodySha256": "00ce7f5b227c3d64b91d06778e90798eccd6513e74abac1d70d197b7f82e5843"
+  },
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": "0x4332819"
+}

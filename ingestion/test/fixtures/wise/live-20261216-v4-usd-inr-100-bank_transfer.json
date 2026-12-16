@@ -1,0 +1,197 @@
+{
+  "_fixture": {
+    "kind": "live",
+    "capturedAt": "2026-12-16T04:33:21.900Z",
+    "endpoint": "wise_v4_comparison",
+    "url": "https://wise.com/gateway/v4/comparisons",
+    "bodySha256": "c5e17cf52237e97cc59f43d0bf5b42e0deae66e2ba9b5784e4c7bde7f671765e"
+  },
+  "amount": 100,
+  "amountType": "SEND",
+  "providerCountry": null,
+  "providerTypes": [
+    "bank",
+    "moneyTransferProvider"
+  ],
+  "providers": [
+    {
+      "quotes": [
+        {
+          "dateCollected": "2026-12-15T17:36:33Z",
+          "deliveryEstimation": {
+            "duration": null,
+            "providerGivesEstimate": true
+          },
+          "fee": 0,
+          "isConsideredMidMarketRate": false,
+          "markup": 3.11347844,
+          "rate": 89.2300641937,
+          "receivedAmount": 8923.01,
+          "sendAmount": null,
+          "sourceCountry": "US",
+          "targetCountry": "IN"
+        }
+      ],
+      "alias": "wells-fargo",
+      "id": 66,
+      "logos": {
+        "normal": {
+          "svgUrl": "https://dq8dwmysp7hk1.cloudfront.net/logos/wells-fargo.svg",
+          "pngUrl": "https://dq8dwmysp7hk1.cloudfront.net/logos/wells-fargo.png"
+        },
+        "inverse": {
+          "svgUrl": null,
+          "pngUrl": null
+        },
+        "white": {
+          "svgUrl": "https://dq8dwmysp7hk1.cloudfront.net/logos/wells-fargo--white.svg",
+          "pngUrl": "https://dq8dwmysp7hk1.cloudfront.net/logos/wells-fargo--white.png"
+        },
+        "circle": {
+          "svgUrl": "https://dq8dwmysp7hk1.cloudfront.net/logos/wells-fargo-mark.svg",
+          "pngUrl": null
+        },
+        "altText": "Wells Fargo"
+      },
+      "name": "Wells Fargo",
+      "partner": false,
+      "type": "bank"
+    },
+    {
+      "quotes": [
+        {
+          "dateCollected": "2026-12-16T04:33:21Z",
+          "deliveryEstimation": {
+            "duration": {
+              "min": "PT10H46M39S",
+              "max": "PT10H46M39S"
+            },
+            "providerGivesEstimate": true
+          },
+          "fee": 7.5,
+          "isConsideredMidMarketRate": true,
+          "markup": 0,
+          "rate": 92.0725,
+          "receivedAmount": 8516.71,
+          "sendAmount": null,
+          "sourceCountry": "US",
+          "targetCountry": null
+        }
+      ],
+      "alias": "wise",
+      "id": 39,
+      "logos": {
+        "normal": {
+          "svgUrl": "https://wise.com/public-resources/assets/logos/wise-personal/logo.svg",
+          "pngUrl": "https://wise.com/public-resources/assets/logos/wise-personal/logo.png"
+        },
+        "inverse": {
+          "svgUrl": "https://wise.com/public-resources/assets/logos/wise-personal/logo_inverse.svg",
+          "pngUrl": "https://wise.com/public-resources/assets/logos/wise-personal/logo_inverse.png"
+        },
+        "white": {
+          "svgUrl": "https://wise.com/public-resources/assets/logos/wise-personal/logo_white.svg",
+          "pngUrl": "https://wise.com/public-resources/assets/logos/wise-personal/logo_white.png"
+        },
+        "circle": {
+          "svgUrl": "https://dq8dwmysp7hk1.cloudfront.net/logos/wise-mark.svg",
+          "pngUrl": null
+        },
+        "altText": "Wise"
+      },
+      "name": "Wise",
+      "partner": false,
+      "type": "moneyTransferProvider"
+    },
+    {
+      "quotes": [
+        {
+          "dateCollected": "2026-12-11T00:28:12Z",
+          "deliveryEstimation": {
+            "duration": null,
+            "providerGivesEstimate": true
+          },
+          "fee": 5,
+          "isConsideredMidMarketRate": false,
+          "markup": 3.11699011,
+          "rate": 89.2268300334,
+          "receivedAmount": 8476.55,
+          "sendAmount": null,
+          "sourceCountry": "US",
+          "targetCountry": "IN"
+        }
+      ],
+      "alias": "chase",
+      "id": 24,
+      "logos": {
+        "normal": {
+          "svgUrl": "https://dq8dwmysp7hk1.cloudfront.net/logos/chase.svg",
+          "pngUrl": "https://dq8dwmysp7hk1.cloudfront.net/logos/chase.png"
+        },
+        "inverse": {
+          "svgUrl": null,
+          "pngUrl": null
+        },
+        "white": {
+          "svgUrl": "https://dq8dwmysp7hk1.cloudfront.net/logos/chase--white.svg",
+          "pngUrl": "https://dq8dwmysp7hk1.cloudfront.net/logos/chase--white.png"
+        },
+        "circle": {
+          "svgUrl": "https://dq8dwmysp7hk1.cloudfront.net/logos/chase-mark.svg",
+          "pngUrl": null
+        },
+        "altText": "Chase"
+      },
+      "name": "Chase (US)",
+      "partner": false,
+      "type": "bank"
+    },
+    {
+      "quotes": [
+        {
+          "dateCollected": "2026-12-16T02:59:27.232535Z",
+          "deliveryEstimation": {
+            "duration": null,
+            "providerGivesEstimate": true
+          },
+          "fee": 1.99,
+          "isConsideredMidMarketRate": false,
+          "markup": 0.40146362,
+          "rate": 91.7277620426,
+          "receivedAmount": 8990.24,
+          "sendAmount": null,
+          "sourceCountry": "US",
+          "targetCountry": "IN"
+        }
+      ],
+      "alias": "western-union",
+      "id": 22,
+      "logos": {
+        "normal": {
+          "svgUrl": "https://dq8dwmysp7hk1.cloudfront.net/logos/western-union.svg",
+          "pngUrl": "https://dq8dwmysp7hk1.cloudfront.net/logos/western-union.png"
+        },
+        "inverse": {
+          "svgUrl": null,
+          "pngUrl": null
+        },
+        "white": {
+          "svgUrl": "https://dq8dwmysp7hk1.cloudfront.net/logos/western-union--white.svg",
+          "pngUrl": "https://dq8dwmysp7hk1.cloudfront.net/logos/western-union--white.png"
+        },
+        "circle": {
+          "svgUrl": "https://dq8dwmysp7hk1.cloudfront.net/logos/western-union-mark.svg",
+          "pngUrl": null
+        },
+        "altText": "Western Union"
+      },
+      "name": "Western Union",
+      "partner": false,
+      "type": "moneyTransferProvider"
+    }
+  ],
+  "sourceCountry": "US",
+  "sourceCurrency": "USD",
+  "targetCountry": null,
+  "targetCurrency": "INR"
+}

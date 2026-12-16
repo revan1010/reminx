@@ -1,0 +1,111 @@
+# Reminx
+
+Reminx is a read-only cross-border payment intelligence platform. It collects remittance quotes, reference FX rates, stablecoin exchange bids and on-chain network fees, and keeps their history. It does not move money.
+
+Status: **M1 complete and approved by the owner (2026-12-16).** The 4 ingestion jobs run live and with fixtures into Railway `reminx_dev`. No schedule runs yet (that is M2). Demo and SQL proof: `docs/m1-demo.md`. History: `docs/implementation-log.md`.
+
+## Repository
+
+| Path | Content |
+|---|---|
+| `REMINX_PRODUCT_DESIGN.md` | Product and technical design |
+| `docs/` | Source register, ADRs, M1 plan, implementation log, Money Map review |
+| `database/migrations/` | Versioned SQL. This is the schema source of truth. |
+| `database/proofs/m1-proof.sql` | Read-only SQL proof (history, no duplicates, labelling) |
+| `ingestion/` | TypeScript ingestion jobs (Node 26, no build step) |
+| `scripts/m1-demo.sh` | M1 demo: fixture runs on `reminx_dev`, then the SQL proof |
+
+## Prerequisites
+
+- Node 26 or later (`node -v`)
+- Railway CLI, logged in, linked to project `reminx` (`railway status`)
+- A registered SSH key (`railway ssh keys add`)
+- `psql` (optional, for manual queries)
+
+## Setup
+
+1. Install the dependencies:
+   ```bash
+   cd ingestion && npm ci
+   ```
+2. Open the database tunnel in a separate terminal, and keep it open:
+   ```bash
+   railway connect Postgres --tunnel-only --port 55432
+   ```
+3. Copy `.env.example` to `ingestion/.env`. Set `DATABASE_URL` to the password that the tunnel shows. Use `reminx_dev` for trials and `reminx` for real runs. Never commit `.env`.
+
+## Commands (run in `ingestion/`)
+
+| Command | Function |
+|---|---|
+| `npm test` | All offline tests. They use PGlite and make no network calls. |
+| `npm run typecheck` | TypeScript type check |
+| `npm run migrate` | Applies new migrations to `DATABASE_URL` |
+| `npm run collect -- --job remittance:wise --fixture` | Runs the full pipeline with synthetic fixtures. Rows get the label `fixture`. |
+| `npm run collect -- --job remittance:wise --live --corridor US-IN --amount 100` | **Live** collection (calls the provider) |
+| `npm run collect -- --job fx --live` | **Live** interbank rates + exchange bids (about 18 requests) |
+| `npm run collect -- --job network-fees --live` | **Live** on-chain fees (9 requests) |
+
+Jobs:
+
+| Job | Sources | Requests per run | Rows per run |
+|---|---|---|---|
+| `remittance:wise` | Wise v3 quotes + v4 comparisons (ACH) | 3 per corridor × amount | about 5 per corridor × amount |
+| `remittance:western_union` | Western Union price catalog | 1 per corridor × amount | about 12 per corridor × amount |
+| `fx` | exchangerate.fun (fallback open.er-api.com), 8 exchanges' public order books | 18 | 10 rates + 18 bids |
+| `network-fees` | PublicNode EVM RPCs, Solana RPC, TronGrid, mempool.space | 9 | 8 |
+
+- `--corridor` and `--amount` accept comma-separated lists (remittance jobs only). With no filter, a live run uses all 10 corridors × 9 amounts.
+- `--run-id <uuid>` retries a run with no duplicate rows.
+- `--record` (live only) saves each response as `test/fixtures/<dir>/live-<date>-*.json`, with no extra request.
+- Each job takes its own lock (the job name). A second copy exits with code `3`.
+- Exit codes: `0` success, `2` partial, `1` failed, `3` skipped (another run holds the lock), `64` usage error.
+
+## Schema (summary)
+
+| Table | Content |
+|---|---|
+| `providers`, `corridors` | Reference data (seeded by migration 0001) |
+| `ingestion_runs` | One row per run: job, live/fixture, status, counters |
+| `ingestion_errors` | Failures and rejected variants, with a category |
+| `quote_observations` | One row per run × request × payment variant. Money is `NUMERIC`. NULL means unknown. `amount_basis` says if the fee is inside the amount (Wise, `sender_total`) or on top (WU, `send_principal`). Do not compare these rows directly. |
+| `fx_reference_rates` | One row per run × source × currency (USD base). `is_fallback` = the daily fallback source was used. |
+| `exchange_bids` | One row per run × exchange × asset (USDC/USDT) × currency: best bid, visible depth, levels. Quidax USDC is a `derived_bid`. |
+| `network_fee_observations` | One row per run × chain × transfer kind. Fee in base units and native units. **No USD value** (no token price source). `is_complete = false` when an L2's L1 fee was missing. |
+
+Example query: the latest live quotes for US-IN at 100 USD:
+```sql
+SELECT DISTINCT ON (p.slug, q.variant_key)
+       p.slug, q.pay_in_code, q.pay_out_code, q.sender_total, q.fee_amount, q.recipient_amount, q.observed_at
+  FROM quote_observations q
+  JOIN providers p ON p.id = q.provider_id
+  JOIN corridors c ON c.id = q.corridor_id
+ WHERE c.code = 'US-IN' AND q.requested_amount = 100
+   AND q.data_origin = 'live' AND q.quality_status = 'ok'
+ ORDER BY p.slug, q.variant_key, q.observed_at DESC;
+```
+
+Example query: the latest live USDT bids against the interbank rate:
+```sql
+SELECT DISTINCT ON (p.slug, b.quote_currency)
+       p.slug, b.quote_currency, b.best_bid, r.rate AS interbank,
+       round((b.best_bid / r.rate - 1) * 100, 2) AS premium_pct, b.observed_at
+  FROM exchange_bids b
+  JOIN providers p ON p.id = b.provider_id
+  JOIN fx_reference_rates r ON r.run_id = b.run_id AND r.quote_currency = b.quote_currency
+ WHERE b.asset = 'USDT' AND b.data_origin = 'live'
+ ORDER BY p.slug, b.quote_currency, b.observed_at DESC;
+```
+
+## Demo and proof
+
+With the tunnel open and `DATABASE_URL` pointing to `reminx_dev`:
+```bash
+scripts/m1-demo.sh
+```
+It runs the tests, two fixture runs per job, one reprocessed run, and `database/proofs/m1-proof.sql`. It makes no provider calls and refuses any database other than `reminx_dev`. Last output: `docs/m1-demo.md`.
+
+## Rules
+- Fixture rows are never shown as real data (`data_origin`, `source_ref = fixture://…`).
+- On HTTP 403, a CAPTCHA or an HTML response, the job stops that provider (its task group) for the run. Other providers in the same job continue. It never tries to get around a block (no browser user-agent, no proxies).
+- Raw payloads are not stored. Each row keeps a sanitized URL and the SHA-256 of the response body.

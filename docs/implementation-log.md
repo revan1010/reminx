@@ -1,0 +1,323 @@
+# Implementation log
+
+## 2026-12-15 — M0: discovery and source selection
+
+**Done**
+- Audited the workspace. It contained only `.claude/settings.local.json`: no Go scaffold (this contradicts design §5/§6.4), no Money Map materials, and no git repo.
+- Toolchain: Node v26.0.0, npm, Go 1.27.3. Missing: Docker, PostgreSQL.
+- Researched sources from public documentation only (no live API calls). Wise's unauthenticated quote is the only documented, keyless, free remittance quote. Remitly needs a partner agreement. Western Union's portal was unreachable. The Wise Comparison API needs a token. Frankfurter is deferred to reference FX.
+
+**Files added**
+- `REMINX_PRODUCT_DESIGN.md` (copied from ~/Downloads, unchanged)
+- `docs/source-register.md`
+- `docs/adr/0001-initial-ingestion-slice.md`
+- `docs/m1-plan.md`
+- `docs/implementation-log.md`
+
+**Tests:** none (no code written in M0).
+
+**Blockers / open decisions**
+1. Wise API terms page not found (404s). You need to review it.
+2. Possible restriction on storing unauthenticated quotes long-term, which conflicts with keeping quote history. Decision needed (source register, Open questions §2).
+3. Local PostgreSQL is not installed (needed only for the live run; tests use PGlite).
+4. Approval needed for the M1 plan and for the single live Wise call at M1 step 8.
+
+**Next:** await M0 gate approval → M1 step 1.
+
+## 2026-12-15 — M0 addendum: Money Map prior-art review
+
+**Done**
+- Read https://github.com/mit-dci/payments-dashboard (commit `b379bd6`) as a read-only clone in a temporary folder. No code was run or copied.
+- Found: no LICENSE file. The quote scrapers call undocumented Wise and Western Union website endpoints. GitHub Actions commit JSON to git weekly (quotes) and hourly (FX, gas).
+- Added `docs/prior-art-payments-dashboard.md`.
+- Updated `docs/source-register.md` (sources 6–10) and `docs/m1-plan.md` (parser tests from lessons learned).
+
+**Decision unchanged:** M1 uses the documented Wise quote API.
+
+**Tests:** none (no code).
+
+## 2026-12-15 — M0 revision 2: all Money Map sources, hourly, PostgreSQL
+
+**Owner decisions**
+- The owner wrote Money Map. Reuse of its code and sources is permitted.
+- Use all Money Map sources, including the Wise and Western Union website endpoints.
+- Remittance quotes every hour (not weekly).
+- PostgreSQL storage (not git JSON files).
+
+**Files**
+- Added `docs/adr/0002-reuse-money-map-sources-hourly.md`.
+- Rewrote `docs/source-register.md` (sources 1–15).
+- Rewrote `docs/m1-plan.md` (revision 2: 4 jobs, 4 migrations, 8 steps, M2 Railway schedule).
+
+**Open**
+- Approval of the M1 revision 2 plan.
+- Local PostgreSQL install (owner).
+- `COINGECKO_DEMO_API_KEY` (owner, step 7).
+- M2 Railway resources (later approval).
+
+**Tests:** none (no code).
+
+## 2026-12-15 — Rename: Crosswalk → Reminx
+
+- Owner rule: the product name is **Reminx**.
+- Renamed `CROSSWALK_PRODUCT_DESIGN.md` → `REMINX_PRODUCT_DESIGN.md`. Replaced the name in all docs. The original file in ~/Downloads is unchanged.
+- Local database: renamed `crosswalk` → `reminx` (PostgreSQL 17.12, Homebrew, port 5432).
+- `DATABASE_URL=postgresql://revan@localhost:5432/reminx`
+
+## 2026-12-15 — Railway review (ADR 0003, proposed)
+
+- Read the Railway pricing, cron, PostgreSQL, backup, networking and CLI docs. No Railway resources were made.
+- Estimate: about 2.0M remittance rows/month (about 1 GB/month). Hobby ($5/month incl. $5 usage) covers the compute. The 5 GB volume limit is reached after about 4–5 months.
+- Recommendation: local DB for M1 development, Railway Hobby for M2 production (hourly cron).
+- Decision needed from the owner.
+
+## 2026-12-15 — Decision: Railway only (ADR 0003 accepted, option B)
+
+- The owner chose Railway PostgreSQL now, for development and production.
+- Plan: one Hobby project, one PostgreSQL service, 2 databases (`reminx`, `reminx_dev`).
+- Waiting on the owner: install the Railway CLI, log in, and choose the Hobby plan (the payment details are for the owner to enter).
+
+## 2026-12-15 — Railway project and PostgreSQL made
+
+- Workspace: `reminx` (ID 427294a2-…). Project: `reminx` (ID 4e36abca-7f32-4fe9-8de9-96c799b61978). Environment: `production`.
+- Service `Postgres`: image `postgres-ssl:18` (**PostgreSQL 18**, not 17), status Online, volume 0.0 / 4.9 GB, **region `ams` (Amsterdam)**.
+- This folder is linked to the project (`railway status`).
+- Blocked: `railway connect Postgres --tunnel-only` needs an SSH key (none in `~/.ssh` or the agent). The databases `reminx` and `reminx_dev` are not made yet.
+- Open question: move the region to US East before any data (the scrapers quote for US senders, and the owner is in the US).
+
+## 2026-12-15 — Railway databases made
+
+- The owner made an ed25519 SSH key and registered it with `railway ssh keys add`.
+- Tunnel: `railway connect Postgres --tunnel-only --port 55432` works (user `postgres`, the password is shown by the tunnel and is never stored in the repo).
+- Server: PostgreSQL 18.7. Local client: psql 17 (works; upgrade the client to 18 later for full `\d` support).
+- Made the databases `reminx` (production) and `reminx_dev` (development). Both are empty (about 7.7 MB each).
+- Still open: region `ams` → US East.
+
+## 2026-12-15 — Postgres moved to US East
+
+- `railway scale --service Postgres us-east=1 ams=0`. Note: the first try (`eu-west=0`) did not remove the `ams` replica, because `ams` is a separate region key. The second command fixed it before the deploy finished.
+- The volume migrated (Migrating → Ready), and the service is Online in **US East** (`us-east4-eqdc4a`).
+- Check after the move: `reminx` and `reminx_dev` both exist, and `reminx` answers queries.
+
+## 2026-12-15 — M1 steps 1–4 (offline) done
+
+**Files**
+- Root: `README.md`, `.gitignore`, `.env.example`
+- `database/migrations/0001_core.sql` (providers, corridors, runs, errors, seeds), `0002_remittance.sql` (quote_observations)
+- `ingestion/package.json` (pinned: pg 8.23.1, decimal.js 10.6.0; dev: typescript 7.0.2, @types/node 26.6.12, @types/pg 8.23.1, @electric-sql/pglite 0.6.3), `tsconfig.json`
+- `ingestion/src/core/`: errors, http, retry, decimal, keys, contracts, validate, runner, fixture-http
+- `ingestion/src/storage/`: db (pg + advisory lock), migrate (checksummed), repository
+- `ingestion/src/adapters/wise/` (v3 + v4 ACH cross-check), `ingestion/src/adapters/western-union/`
+- `ingestion/src/config.ts`, `ingestion/src/cli.ts`
+- Tests: migrate, core, wise, western-union, runner (PGlite), cli. Fixtures: synthetic only (labelled `"kind": "synthetic"`).
+
+**Results**
+- `npm test`: 55 tests, 55 pass, 0 fail (about 3.6 s).
+- `npm run typecheck`: 0 errors.
+- Railway `reminx_dev`: migrations 0001 and 0002 applied; a second migrate applied nothing.
+- Fixture runs in `reminx_dev`: Wise 5 stored + 1 rejected (disabled BALANCE); WU 5 stored. All rows `data_origin = 'fixture'`.
+- Production database `reminx`: not touched.
+
+**Design notes**
+- Wise asks for a **sender total** (fee inside the 100). WU asks for a **principal** (fee added on top). `amount_basis` records this. The M4 comparison must not compare these directly.
+- A failed v4 call loses only the ACH row (recorded as an error; the run is `partial`).
+- Fix found during tests: the provider/corridor lookup ran inside the transaction on a second connection, which deadlocked on PGlite. It now runs before the transaction.
+
+**Known gaps**
+- No live data yet. The field mapping comes from Money Map code and is not yet checked against real responses.
+- `git init` not done; no GitHub repo yet.
+
+**Next:** M1 step 5: one live call per provider (US-IN, 100 USD). Needs owner approval.
+
+## 2026-12-16 — M1 step 5: first live calls (approved by owner)
+
+**Run** (into Railway `reminx_dev`, `MAX_ATTEMPTS=1`, `--record`):
+- `remittance:wise` US-IN 100 → run `8861a58e…`: success, 3 requests, 5 stored, 1 rejected (BALANCE disabled: "not available in your country").
+- `remittance:western_union` US-IN 100 → run `5523bb2c…`: success, 1 request, 12 stored (3 services: Direct to Bank, UPI, Money In Minutes × CC/DC/AC/AR).
+- Total external requests: 4. No 403, 429 or block.
+
+**Mapping check against real responses**
+- All 17 live rows: `quality_status = ok`. The fee arithmetic reconciles for every row.
+- Wise: `providedAmountType = SOURCE`, so the fee is inside the 100 (sender_total confirmed). `rateType = FIXED`, `rateExpirationTime` present → stored as `expires_at`.
+- Wise ACH cross-check passed: v4 wire fee 7.50 = v3 wire fee 7.50; v4 ACH fee 1.59.
+- Wise v4 wire delivery `PT10H46M39S` replaced the v3 ETA (647 min). ACH delivery `PT1S`.
+- WU: `status 1, P0039 "FOUND ITEMS ABOVE MAX PAYOUT"` with data → accepted, as designed. WU ACH slow (AC) has a better rate (91.59) than the other methods (90.76).
+- No personal data in the responses (checked for email, token, session, cookie, user, profile).
+
+**Snapshot (indicative, 2026-12-16 04:33 UTC, US→IN, 100 USD)**
+| Provider / method | Sender pays | Fee | Recipient gets (INR) |
+|---|---|---|---|
+| Wise ACH (v4) | 100.00 | 1.59 | 9,060.85 |
+| Wise debit card | 100.00 | 2.63 | 8,965.10 |
+| Wise wire | 100.00 | 7.50 | 8,516.71 |
+| WU ACH slow → bank | 101.99 | 1.99 | 9,159.00 |
+| WU debit card → bank | 101.99 | 1.99 | 9,077.00 |
+Not comparable row by row: Wise is sender-total basis, WU is principal basis.
+
+**Files**
+- `ingestion/src/core/recording-http.ts` + CLI `--record` (saves live responses with no extra request).
+- Live fixtures: `test/fixtures/wise/live-20261216-*.json` (3), `test/fixtures/western-union/live-20261216-wu-usd-inr-100.json`.
+- `test/live-fixtures.test.ts` (5 tests).
+
+**Tests:** 60 tests, 60 pass, 0 fail. Typecheck: 0 errors.
+
+**Next:** M1 step 6 (interbank FX + exchange bids), step 7 (network fees), then M2 hourly cron on Railway. Before cron: `git init`, GitHub repo, and migrate the production database `reminx`.
+
+## 2026-12-16 — Step 6 started, paused for handoff
+
+- Added `database/migrations/0003_fx.sql` (10 FX providers, `fx_reference_rates`, `exchange_bids`). Not applied to Railway.
+- Updated `test/migrate.test.ts` for 0003. Tests: 60 pass, 0 fail. Typecheck: 0 errors.
+- The runner refactor, the adapters and the CLI job `fx` are not started. Plan: `handoff.md` §5.
+- Wrote `handoff.md` for a new chat.
+
+## 2026-12-16 — M1 step 6: FX + exchange bids (code done, offline)
+
+**Runner (generic)**
+- `src/core/runner.ts`: new `runJob({ db, jobKey, tasks: JobTask[], … })`. A `JobTask` has `label`, `group`, `providerSlug`, `requestKey` and `run(ctx)`. It returns `{ stored, accepted, rejected, warnings }`.
+- `ctx.write(fn)` runs `fn` in one transaction. Any failure becomes `db_error`.
+- `blocked` skips the remaining tasks of the same group only. `deadline_exceeded` and `db_error` stop the run.
+- `runRemittanceJob` is now a thin wrapper with the same signature. The 60 old tests pass with no change.
+
+**Adapters**
+- `src/adapters/interbank/`: exchangerate.fun (primary), open.er-api.com (fallback, daily). When the primary fails: a warning row, then the fallback with `is_fallback = true`. Only the 10 corridor currencies. A missing currency is a `validation_rejected` row.
+- `src/adapters/exchanges/`: `parse.ts` (bid ladders with decimal.js, sorted high to low, bad levels dropped; empty book → `invalid_payload`), `markets.ts` (one table entry per exchange, not one file per exchange), `index.ts` (tasks).
+  - 16 order books (Bitso MXN/ARS, Mercado Bitcoin, CoinDCX, Coins.ph Pro, Indodax, BtcTurk, Luno × USDC/USDT) + 1 Quidax tickers request.
+  - Quidax: USDT = `usdtngn.buy` (`best_bid`, no depth). USDC = `usdcusdt.buy × usdtngn.buy` (`derived_bid`). If `usdcusdt` is missing: USDT only + a warning.
+  - Each exchange is its own group. `source_ref` keeps the pair (the URL query is not stored).
+- `src/core/time.ts`: provider timestamps in s, ms, µs, ns or ISO. Future (> 10 min) or pre-2009 values → NULL.
+- `src/adapters/fx-job.ts`: job `fx` = interbank task, then 17 bid tasks. Lock `fx`. About 18 requests.
+- Repository: `lookupProviderId`, `insertFxRates`, `insertExchangeBids` (`ON CONFLICT DO NOTHING`).
+- CLI: `collect --job fx (--live|--fixture) [--record] [--run-id]`. `--corridor`/`--amount` are usage errors for `fx`.
+- Fixture resolver: `synthetic-<endpoint>.json`, else the newest `live-<date>-<endpoint>.json`. In `--record` mode it always gives the synthetic name, so a new recording never overwrites an old live file.
+- Note: `ingestion_runs.quotes_stored` also counts FX rows for the `fx` job (10 rates + 18 bids = 28).
+
+**Tests:** 87 tests, 87 pass, 0 fail (60 old + 26 in `test/fx.test.ts` + 1 CLI). Typecheck: 0 errors.
+- Synthetic fixtures: `test/fixtures/fx/synthetic-*.json` (19 files, labelled "NOT real data").
+- Covered: each parser, Quidax derived bid, interbank fallback (block and bad payload), block in Bitso → other exchanges continue (15 requests, 14 bids), same run ID → no duplicates.
+
+**Not done (needs owner approval):** apply 0003 to `reminx_dev`; one live `fx --record` (about 18 requests); check rows; live-fixture tests. Not checked yet against real responses: the Mercado Bitcoin timestamp unit and the Quidax `at` field.
+
+## 2026-12-16 — M1 step 6: live check (approved by owner)
+
+**Actions** (Railway `reminx_dev` only; production `reminx` not touched):
+- Applied `0003_fx.sql`. A second migrate applied nothing (3 already applied).
+- `collect --job fx --live --record` with `MAX_ATTEMPTS=1` → run `8aeada77-5f01-4609-bec6-15cd373145a3`: **success**, 18 requests, 28 rows (10 rates + 18 bids), 0 rejected, 0 errors. No 403, 429, HTML page or block.
+
+**Row check**
+- Interbank: exchangerate.fun (primary, `is_fallback = false`), 10 currencies, provider time 04:00 UTC (about 46 min before the run).
+- Every exchange timestamp is within 1 s of `observed_at`. Mercado Bitcoin sends **nanoseconds**; Quidax `at` is **seconds**; CoinDCX, Luno, BtcTurk send ms; Bitso sends ISO text. Coins.ph Pro and Indodax send no timestamp (NULL, as designed).
+- Best bid vs interbank (snapshot, 2026-12-16 04:45 UTC):
+
+| Currency | Exchange(s) | Bid vs interbank |
+|---|---|---|
+| MXN | Bitso | −0.04% to +0.09% |
+| BRL | Mercado Bitcoin | −0.44% to −0.13% |
+| PHP | Coins.ph Pro | −0.14% to −0.03% |
+| IDR | Indodax | +0.18% to +0.26% |
+| TRY | BtcTurk | −0.15% |
+| ARS | Bitso | +8.0% to +8.1% |
+| INR | CoinDCX | +8.9% to +9.0% |
+| NGN | Luno, Quidax | +9.5% to +9.8% |
+
+- The ARS, INR and NGN premiums are real market premiums over the official rate (parallel market / local crypto premium), not a parser error. M4 must not treat them as "cheaper than interbank" without a note.
+- Quidax USDC = 1.0009 × 1502.14 = 1503.491926 (`derived_bid`, no depth).
+- The 18 recorded files (`test/fixtures/fx/live-20261216-*.json`, 176 KB) contain no personal data (checked for email, token, session, cookie, password, apikey).
+
+**Tests:** `test/live-fixtures.test.ts` has a new block for fx (20 tests). Total: **107 tests, 107 pass, 0 fail.** Typecheck: 0 errors.
+
+**Next:** M1 step 7 (network fees, migration 0004). The owner must put `COINGECKO_DEMO_API_KEY` in `ingestion/.env` first.
+
+## 2026-12-16 — CoinGecko removed (owner decision)
+
+- The owner does not use CoinGecko. Exchange prices come from the order books (job `fx`).
+- Note: in Money Map, CoinGecko also gave the USD price of the gas tokens (ETH, POL, SOL, TRX, BTC) for the network-fee USD value. Without it, network fees are stored **in native units only**. No `fee_usd` column. A USD value needs a native-token price source later (owner to decide).
+- Removed from: `.env.example`, `docs/m1-plan.md`, `docs/source-register.md` (source 12 marked removed), `docs/prior-art-payments-dashboard.md` (Reminx status rows). Older log entries are history and stay as written.
+
+## 2026-12-16 — M1 step 7: network fees (code done, offline)
+
+**Migration** `database/migrations/0004_network_fees.sql` (not applied to Railway yet):
+- 4 providers: `publicnode`, `solana_rpc`, `trongrid` (type `rpc`), `mempool_space` (`public_api`).
+- Table `network_fee_observations`: chain, `transfer_kind` (`token_transfer` | `native_transfer`), `fee_base_units` (wei/lamports/sun/sats, integer), `fee_native` (exact decimal), `unit_price` + `unit_price_unit`, `units_used`, `is_complete`, `method`, `source_ref`. `UNIQUE (run_id, chain, transfer_kind)`.
+
+**Adapter** `src/adapters/network-fees/` (port of Money Map `gas.ts`, `gas-chains.ts`):
+
+| Chain | Requests | Formula |
+|---|---|---|
+| Ethereum | 1 | `eth_gasPrice × 65,000` (token) and `× 21,000` (plain ETH) |
+| Base | 2 | `eth_gasPrice × 55,000 + GasPriceOracle.getL1Fee` |
+| Polygon | 1 | `eth_gasPrice × 65,000` |
+| Arbitrum | 2 | `eth_gasPrice × (65,000 + NodeInterface L1 gas)` |
+| Solana | 1 | 5,000 lamports + median priority fee × 40,000 CU (rounded up) |
+| Tron | 1 | `getEnergyFee × 32,000` energy |
+| Bitcoin | 1 | mempool.space `halfHourFee × 141 vB` (rounded up) |
+
+- 9 requests, 8 rows per run. Fee math uses BigInt and decimal.js, no floats.
+- Change from Money Map: when the L2 L1-fee request fails, Money Map silently stored a fee about 10× too low. Reminx stores the row with `is_complete = false` and a warning. A block or deadline on that request is not hidden.
+- Not ported: Tempo (a documented constant of 0.001 USD, not a measurement).
+- Groups by host: a PublicNode block skips the other EVM chains; Solana, Tron and Bitcoin continue.
+- CLI: `collect --job network-fees (--live|--fixture) [--record]`. Lock `network-fees`.
+- The endpoint fixture resolver moved to `src/core/fixture-http.ts` (`endpointFixtureResolver`), shared by `fx` and `network-fees`.
+- Bug found by tests: decimal.js writes `7e-7` for very small values. `fee_native` now uses `toFixed()`.
+
+**Tests:** 128 tests, 128 pass, 0 fail (+20 in `test/network-fees.test.ts`, +1 CLI; migrate test now expects 4 migrations, 16 providers). Typecheck: 0 errors.
+
+**Not done (needs owner approval):** apply 0004 to `reminx_dev`; one live `network-fees --record` (9 requests); check rows; live-fixture tests.
+
+## 2026-12-16 — M1 step 7: live check (approved by owner)
+
+**Actions** (Railway `reminx_dev` only; production `reminx` not touched):
+- Applied `0004_network_fees.sql`. A second migrate applied nothing (4 already applied).
+- `collect --job network-fees --live --record` with `MAX_ATTEMPTS=1` → run `059bdc19-d7aa-449a-a7aa-bf63f3a013ab`: **success**, 9 requests, 8 rows, 0 errors. No 403, 429, HTML page or block.
+
+**Rows (snapshot, 2026-12-16 about 05:00 UTC; native units, no USD)**
+
+| Chain | Kind | Unit price | Units | Fee (native) | Complete |
+|---|---|---|---|---|---|
+| Ethereum | token | 0.0705 gwei | 65,000 | 0.000004580 ETH | yes |
+| Ethereum | native ETH | 0.0705 gwei | 21,000 | 0.000001480 ETH | yes |
+| Base | token | 0.006 gwei + 673,333,414 wei L1 fee | 55,000 | 0.000000331 ETH | yes |
+| Arbitrum | token | 0.020 gwei | 65,000 + 343 L1 gas | 0.000001307 ETH | yes |
+| Polygon | token | 275 gwei | 65,000 | 0.017875 POL | yes |
+| Solana | token | 0 µL/CU (median priority fee is 0) | 40,000 CU | 0.000005 SOL | yes |
+| Tron | token | 100 sun/energy | 32,000 energy | 3.2 TRX | yes |
+| Bitcoin | native BTC | 1 sat/vB | 141 vB | 0.00000141 BTC | yes |
+
+- Both L2 L1-fee parts were returned. On Base, the L1 data fee is about 2× the L2 execution fee; without it the fee reads about 3× low.
+- Solana: most recent slots have a 0 priority fee, so the median is 0 and the fee is the 5,000-lamport base. Same as Money Map.
+- The 9 recorded files (`test/fixtures/network-fees/live-20261216-*.json`) contain no personal data. The scan matched only the Tron parameter name `getAllowSameTokenName` (public chain setting).
+
+**Tests:** `test/live-fixtures.test.ts` has a new block for network fees (8 tests). Total: **136 tests, 136 pass, 0 fail.** Typecheck: 0 errors.
+
+**Next:** M1 step 8 (README update, SQL proof, M1 demo). Open question for the owner: a USD value for network fees needs a native-token price source.
+
+## 2026-12-16 — M1 step 8: README, SQL proof, M1 demo
+
+**Files**
+- `database/proofs/m1-proof.sql`: read-only proof (one `READ ONLY` transaction). Checks P1–P11: migrations, runs, history, duplicates, fixture labelling, origin vs run, unknown vs zero, errors, stuck runs, a sample live record.
+- `scripts/m1-demo.sh`: tests + typecheck, migrate, 2 fixture runs per job, 1 reprocessed run (same run ID), then the proof. No provider calls. Refuses any database except `reminx_dev`.
+- `docs/m1-demo.md`: acceptance criteria (design §6.6) mapped to evidence, plus the exact demo and proof output.
+- `README.md`: status, all 4 jobs, `--record`, locks, the 3 new tables, a bid-vs-interbank query, demo section, the block rule per task group.
+- `docs/m1-plan.md`: 0004 schema note now matches what was built.
+
+**Demo run** (Railway `reminx_dev`, fixture only): 8 fixture runs, all `success`. Reprocessed run `f5f39c3f…`: `stored 0`.
+
+**Proof results:** 4 migrations; every table has rows from ≥ 2 runs; 0 duplicate groups in all 4 tables; 0 labelling mismatches; 0 origin mismatches; 0 runs left `running`; only error category is `validation_rejected` (4 = Wise BALANCE disabled, one per Wise run).
+
+**Tests:** 136 pass, 0 fail. Typecheck: 0 errors.
+
+**Known limits of M1**
+- One live run per job so far. History across live runs starts with the M2 cron.
+- Network fees have no USD value (no token price source).
+- Not started: M2 (Railway cron), `git init` and the GitHub repo, migrations on production `reminx`.
+
+**Next:** owner review of M1. Then M2 (needs approval: `git init`, private GitHub repo, production migrations, paid cron services).
+
+## 2026-12-16 — M1 approved; GitHub repo created
+
+- The owner approved M1.
+- The owner installed `gh` and logged in (account `revan1010`).
+- Owner decision: the repo is **public** (the earlier plan said private).
+- Created `https://github.com/revan1010/reminx` with `gh repo create --public`. It is empty: no `git init`, no commit, no push yet.
+- Because the repo is public, every file is scanned for secrets and personal data before the first push. The Railway password must never be in the repo.
+
+**Next:** M2 plan. The first commit and push need owner approval.

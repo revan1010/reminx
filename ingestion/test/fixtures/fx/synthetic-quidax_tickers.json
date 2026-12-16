@@ -1,0 +1,25 @@
+{
+  "_fixture": {
+    "kind": "synthetic",
+    "note": "Hand-made from the Money Map Quidax markets/tickers shape. NOT real data."
+  },
+  "status": "success",
+  "data": {
+    "usdtngn": {
+      "at": 1797336000,
+      "ticker": {
+        "buy": "1448.5",
+        "sell": "1452",
+        "last": "1450"
+      }
+    },
+    "usdcusdt": {
+      "at": 1797336000,
+      "ticker": {
+        "buy": "0.9995",
+        "sell": "1.0005",
+        "last": "1"
+      }
+    }
+  }
+}

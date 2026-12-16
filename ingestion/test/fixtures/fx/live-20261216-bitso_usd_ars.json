@@ -1,0 +1,478 @@
+{
+  "_fixture": {
+    "kind": "live",
+    "capturedAt": "2026-12-16T04:45:49.132Z",
+    "endpoint": "bitso_usd_ars",
+    "url": "https://api.bitso.com/v3/order_book",
+    "bodySha256": "651f999c2a2d61005aa64deba345f0211fa3eb35ca097a1935eaa881a1a28256"
+  },
+  "payload": {
+    "updated_at": "2026-12-16T04:45:49+00:00",
+    "sequence": "1834943386",
+    "bids": [
+      {
+        "book": "usd_ars",
+        "price": "1758.38",
+        "amount": "498.61405385"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1758.26",
+        "amount": "129.35016"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1757.01",
+        "amount": "671.33"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1757",
+        "amount": "124.31749301"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1756.07",
+        "amount": "30362.72"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1756",
+        "amount": "10000"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1750.99",
+        "amount": "1612.7"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1749.5",
+        "amount": "200.06"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1745",
+        "amount": "167.57"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1743.25",
+        "amount": "2002.06"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1724",
+        "amount": "310"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1705",
+        "amount": "586.89"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1701",
+        "amount": "471.29"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1700",
+        "amount": "5.90"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1690",
+        "amount": "764.15"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1658",
+        "amount": "15"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1657",
+        "amount": "0.72"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1614",
+        "amount": "30"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1580",
+        "amount": "1"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1560",
+        "amount": "3.21"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1550",
+        "amount": "6.45"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1510.55",
+        "amount": "794.41"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1507",
+        "amount": "50.9"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1500",
+        "amount": "10"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1458",
+        "amount": "541.84"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1455.66",
+        "amount": "107.7"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1450.66",
+        "amount": "206.8"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1422.33",
+        "amount": "634.17"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1422",
+        "amount": "409.14"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1405",
+        "amount": "2.5"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1401",
+        "amount": "233.54"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1400",
+        "amount": "11.66"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1355.74",
+        "amount": "368.8"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1300",
+        "amount": "140"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1255.68",
+        "amount": "398.19"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1155.67",
+        "amount": "389.38"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1100",
+        "amount": "2.27"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1095",
+        "amount": "913.23"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1055.6",
+        "amount": "378.93"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1010",
+        "amount": "249.76"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1000",
+        "amount": "2"
+      },
+      {
+        "book": "usd_ars",
+        "price": "926",
+        "amount": "323.97"
+      },
+      {
+        "book": "usd_ars",
+        "price": "900",
+        "amount": "11.11"
+      },
+      {
+        "book": "usd_ars",
+        "price": "750",
+        "amount": "77.01"
+      },
+      {
+        "book": "usd_ars",
+        "price": "720",
+        "amount": "972.23"
+      },
+      {
+        "book": "usd_ars",
+        "price": "667.33",
+        "amount": "463.74"
+      },
+      {
+        "book": "usd_ars",
+        "price": "600.88",
+        "amount": "1358.97"
+      },
+      {
+        "book": "usd_ars",
+        "price": "555.23",
+        "amount": "270.15"
+      },
+      {
+        "book": "usd_ars",
+        "price": "500",
+        "amount": "20"
+      },
+      {
+        "book": "usd_ars",
+        "price": "455.56",
+        "amount": "109.75"
+      }
+    ],
+    "asks": [
+      {
+        "book": "usd_ars",
+        "price": "1759.19",
+        "amount": "496.68619634"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1759.77",
+        "amount": "595.91"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1759.79",
+        "amount": "2722.44579382"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1761.78",
+        "amount": "711.16"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1761.79",
+        "amount": "66"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1763",
+        "amount": "1000"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1763.5",
+        "amount": "5302.85743887"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1764.99",
+        "amount": "77.03130263"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1765",
+        "amount": "300"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1765.43",
+        "amount": "150"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1769",
+        "amount": "485.54"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1779.99",
+        "amount": "150"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1780",
+        "amount": "300"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1782.28",
+        "amount": "200"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1799.78",
+        "amount": "210.72"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1799.79",
+        "amount": "2444.13"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1800",
+        "amount": "603.25"
+      },
+      {
+        "book": "usd_ars",
+        "price": "1849",
+        "amount": "83.48"
+      },
+      {
+        "book": "usd_ars",
+        "price": "2000",
+        "amount": "907.31"
+      },
+      {
+        "book": "usd_ars",
+        "price": "2073.35",
+        "amount": "1.37"
+      },
+      {
+        "book": "usd_ars",
+        "price": "2100",
+        "amount": "30"
+      },
+      {
+        "book": "usd_ars",
+        "price": "2271.5",
+        "amount": "0.15"
+      },
+      {
+        "book": "usd_ars",
+        "price": "2500",
+        "amount": "1.58"
+      },
+      {
+        "book": "usd_ars",
+        "price": "2543.2",
+        "amount": "0.27"
+      },
+      {
+        "book": "usd_ars",
+        "price": "3000",
+        "amount": "15.70"
+      },
+      {
+        "book": "usd_ars",
+        "price": "3200",
+        "amount": "3.53"
+      },
+      {
+        "book": "usd_ars",
+        "price": "3300",
+        "amount": "30"
+      },
+      {
+        "book": "usd_ars",
+        "price": "3900.99",
+        "amount": "1"
+      },
+      {
+        "book": "usd_ars",
+        "price": "4000",
+        "amount": "2"
+      },
+      {
+        "book": "usd_ars",
+        "price": "5000",
+        "amount": "0.72"
+      },
+      {
+        "book": "usd_ars",
+        "price": "5700",
+        "amount": "1.05"
+      },
+      {
+        "book": "usd_ars",
+        "price": "6000",
+        "amount": "2"
+      },
+      {
+        "book": "usd_ars",
+        "price": "6161.19",
+        "amount": "130"
+      },
+      {
+        "book": "usd_ars",
+        "price": "6178.52",
+        "amount": "227.13"
+      },
+      {
+        "book": "usd_ars",
+        "price": "6309.45",
+        "amount": "197.54"
+      },
+      {
+        "book": "usd_ars",
+        "price": "6331.93",
+        "amount": "408.81"
+      },
+      {
+        "book": "usd_ars",
+        "price": "6590.17",
+        "amount": "50"
+      },
+      {
+        "book": "usd_ars",
+        "price": "6659.32",
+        "amount": "200"
+      },
+      {
+        "book": "usd_ars",
+        "price": "6995",
+        "amount": "10347"
+      },
+      {
+        "book": "usd_ars",
+        "price": "6996",
+        "amount": "2029"
+      },
+      {
+        "book": "usd_ars",
+        "price": "6999",
+        "amount": "100"
+      },
+      {
+        "book": "usd_ars",
+        "price": "7000",
+        "amount": "7.33"
+      }
+    ]
+  },
+  "success": true
+}

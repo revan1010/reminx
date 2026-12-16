@@ -1,0 +1,12 @@
+{
+  "_fixture": {
+    "kind": "live",
+    "capturedAt": "2026-12-16T04:53:06.670Z",
+    "endpoint": "rpc_arbitrum_gas_price",
+    "url": "https://arbitrum-one-rpc.publicnode.com",
+    "bodySha256": "97580f11baa8c373953e5acde5988f004a9f6233a4b043709147529788e4bfbe"
+  },
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": "0x1314470"
+}

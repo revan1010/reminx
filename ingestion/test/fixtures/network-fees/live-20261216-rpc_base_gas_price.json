@@ -1,0 +1,12 @@
+{
+  "_fixture": {
+    "kind": "live",
+    "capturedAt": "2026-12-16T04:53:05.153Z",
+    "endpoint": "rpc_base_gas_price",
+    "url": "https://base-rpc.publicnode.com",
+    "bodySha256": "cac42bafa4a2a157b7b407f9b9dad9e47c63c00af88aa92046e3dc100efdb3cf"
+  },
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": "0x5b8d80"
+}
