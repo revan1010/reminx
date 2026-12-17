@@ -2,7 +2,7 @@
 
 A read-only Python agent that answers remittance questions with Reminx data. Plan: [`docs/m5-plan.md`](../docs/m5-plan.md).
 
-Status: **step 5b done** (tools, manual loop, limits, plain fallback answer, terminal chat, model test). Next: step 5c (evals).
+Status: **phase 1 done** (steps 5a–5c: tools, manual loop, limits, plain fallback answer, terminal chat, evals). First eval run: 49/50 (98 %) on Haiku 5.5.
 
 ## Setup
 
@@ -70,6 +70,20 @@ Rules:
 | `REMINX_HTTP_TIMEOUT_S` | `10` |
 | `REMINX_AGENT_MODEL` | `claude-haiku-5-5` (owner decision; `claude-sonnet-5-5` and `claude-opus-5-5` also work) |
 | `ANTHROPIC_API_KEY` | read from `agent/.env` when not set (git-ignored; never printed) |
+
+## Evals (paid, owner approval per run)
+
+```bash
+cd agent && uv run python -m evals.run_evals --reps 2
+```
+
+25 cases in 13 groups (ranking, freshness, unsupported, missing input, injection, tool failure, routes, banks and more), each with code checks. Some cases see changed copies of the API responses (stale data, an injected provider name, HTTP 503). Output in `evals/out/<run>/`: `results.jsonl` (full conversations), `errors.jsonl` (not scored), `report.md`. With Haiku 5.5 one run of 25 × 2 costs about $0.06.
+
+Grade a saved run again after a check change (free, no API calls):
+
+```bash
+cd agent && uv run python -m evals.run_evals --rescore evals/out/<run>
+```
 
 ## Model test (paid, owner approval per run)
 
