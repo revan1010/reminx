@@ -2,7 +2,7 @@
 
 A read-only Python agent that answers remittance questions with Reminx data. Plan: [`docs/m5-plan.md`](../docs/m5-plan.md).
 
-Status: **phase 1 done** (steps 5a–5c: tools, manual loop, limits, plain fallback answer, terminal chat, evals). First eval run: 49/50 (98 %) on Haiku 5.5. **Phase 2 step 5d-1 done** (agent service `server.py`, local only; not deployed).
+Status: **phase 1 done** (steps 5a–5c: tools, manual loop, limits, plain fallback answer, terminal chat, evals). First eval run: 49/50 (98 %) on Haiku 5.5. **Phase 2 done** (2026-12-17): the agent service `server.py` runs on Railway (service `agent`, private network only), behind the Go endpoint `POST /v1/agent/chat`.
 
 ## Setup
 
