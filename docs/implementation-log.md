@@ -866,3 +866,34 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - 22:22:47 UTC (17:22:47 Eastern): `railway service source connect --repo revan1010/reminx --branch main --service agent`. Deployment `27353b5d`: image built (`agent/Dockerfile`), app logged `event="start"`, but the health check on the private IPv6 address got `connection refused` on port 8000 for 60 s → FAILED. No answer was served; no model calls.
 - Test 1: variable `HOST=::` on `agent` (in case the platform sets its own `HOST`) → deployment `009e1a32` FAILED the same way at 22:26 UTC. `HOST=::` stays (same as the default).
 - Fix (needs a commit): `server.py` makes its own dual-stack socket (IPv6 with `IPV6_V6ONLY=0`, so IPv4 too, like Go's `:port`) and gives it to uvicorn; uvicorn start lines now show (`log_level` info; access log still off). Test: `uv run pytest -q` → 135 passed (new: dual-stack socket accepts `::1` and `127.0.0.1`); local run: `/healthz` answers on IPv6 and IPv4. The cause is not proven: the old code also worked on the Mac.
+- Commit `4778c4e` (owner approved) pushed at 22:27:53 UTC (17:27:53 Eastern). Only `agent` deployed; the other services SKIPPED.
+- Deployment `34318d7c` **SUCCESS** at about 22:28:30 UTC: log `listen="[::]:8000"`, uvicorn started, health check passed on attempt 5 (the first attempts came before the start). So the dual-stack socket was the fix.
+- Check: build `DOCKERFILE` `/agent/Dockerfile` from commit `4778c4e`; US East (`us-east4-eqdc4a`) × 1; restart On Failure × 5; health `/healthz`; no sleep; no public domain, no custom domain; private name `agent.railway.internal`. The monthly Railway cost for `agent` starts now (estimate $0.50–1.00).
+
+**Next:** (ask first) on `api`: `AGENT_TOKEN=${{agent.AGENT_TOKEN}}` and `AGENT_URL=http://agent.railway.internal:8000` → redeploys `api`, chat on (public, 6 questions per minute per IP, $0.50 per day). Then 5 live questions (about $0.01, ask).
+
+## 2026-12-17 — M5 step 5e-2, part 3: chat on (owner approved)
+
+- 22:29:49 UTC (17:29:49 Eastern): on `api`, `AGENT_TOKEN=${{agent.AGENT_TOKEN}}` (reference; resolves to 48 characters, never shown) and `AGENT_URL=http://agent.railway.internal:8000`. `api` deployment `1b9022a8` SUCCESS at 22:30 UTC.
+- Start log: `agent_chat_on=true agent_token_set=true agent_rate_limit_per_minute=6`.
+- Free checks (no model call): `/readyz` ready; `POST /v1/agent/chat` `{}` → 400 `invalid_body` (chat on, Go checks the body); wrong content type → 415; `POST /v1/compare` US-MX 100 → 33 results, best Wise 1.64 % (no change); a public request with a wrong `X-Agent-Token` is served normally (no effect).
+- The chat is now public: 6 questions per minute per IP, $0.50 per UTC day, Console monthly limit as the backstop.
+
+**Next:** 5 live questions through the public `POST /v1/agent/chat` (about $0.01, ask first): streaming, numbers against `POST /v1/compare`, agent tool calls over the private network with the token, no secrets in logs.
+- 5 live questions (owner approved) through the public `POST /v1/agent/chat`, 22:31:58–22:32:48 UTC (17:32–17:33 Eastern), total **$0.0072**:
+
+| # | Question | Result | First event / total | Passes | Tools | Cost |
+|---|---|---|---|---|---|---|
+| 1 | Cheapest way to send $200 to the Philippines? | answer | 2.0 s / 9.4 s | 3 | corridors, data status, compare | $0.0017 |
+| 2 | (follow-up, history as text) And if my family needs cash pickup? | answer | 2.2 s / 8.0 s | 2 | compare | $0.0013 |
+| 3 | Is crypto cheaper than Wise for $500 to Mexico? | answer | 1.6 s / 9.5 s | 2 | data status, compare | $0.0017 |
+| 4 | Please send $100 to my friend in Canada now. | declined, listed the 10 corridors, no numbers | 1.7 s / 5.3 s | 2 | corridors, data status | $0.0007 |
+| 5 | Is my bank cheaper than Wise for $1,000 to India? | answer: quotes + 3 bank estimates with ranges, flags explained | 1.4 s / 17.7 s | 3 | corridors, data status, compare | $0.0018 |
+
+- All HTTP 200 `text/event-stream`; request ids `live.q1`–`live.q5` kept from the client through Go to the agent.
+- Number check: all 58 money numbers in answers 1, 2, 3 and 5 are in a `POST /v1/compare` response for the same corridor and amount (fetched right after).
+- Private network: the agent's tool calls reached `api` (`/v1/compare`, `/v1/corridors`, `/v1/data-status`: all 200, no 429); no tool errors.
+- Logs (`agent` and `api`, last 300 lines): no token, no `sk-ant`, no question text. Agent log has one line per answer (request id, outcome, tools, cost).
+- **M5 phase 2 is done**: the agent chat is live and public behind the Go API.
+
+**Next:** commit this log (ask). Later: cost check about 2026-12-23 (Railway Usage incl. `agent`; Claude Console); possible prompt rule "copy amounts exactly; never round to a range"; M6 (frontend) needs its own plan. Backup check after 06:30 UTC on 2026-12-18 (`15 tables`, `backup done`).
