@@ -714,4 +714,11 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - `GRANT SELECT ON bank_fees, bank_send_fee_tiers TO reminx_api` on `reminx`, committed 19:31:27 UTC.
 - Check (read-only transaction, `SET LOCAL ROLE reminx_api`): `bank_fees` 40 and `bank_send_fee_tiers` 10 rows readable; `ingestion_errors` still refused (permission denied). Now 13 tables with `SELECT`, 0 other privileges.
 
-**Next:** open items: check the 2026-12-18 backup log (`13 tables`); cost check about 2026-12-23; owner to re-check the Coinbase fees (dated 2026-06) before M6. M5 (Python agent) brainstorm started; M5 plan and M6 (frontend) need owner approval.
+## 2026-12-17 — M4c step 6: push and live check (owner approved) — M4c done
+
+- Secret scan (working diff and unpushed commits): clean. Commit `c2785fd`. Push `9680db8..c2785fd` at 19:32:15 UTC (14:32:15 Eastern).
+- Deployments at 19:32:18 UTC: `api`, `backup-reminx`, `ingest-fx`, `ingest-remittance-wise`, `ingest-remittance-wu`, `reminx` all SUCCESS (the ingestion services redeployed because `ingestion/test/migrate.test.ts` changed; cron services do not run on deploy).
+- Live check at 19:35 UTC on the public API: `/readyz` ready. `POST /v1/compare` `{"corridor":"US-MX","amount":"1000","include_banks":true,"include_routes":true}` → HTTP 200, 33 direct results (best Wise 0.79 %), 4 routes, 5 banks, 0 excluded: Wells Fargo ExpressSend 1.62 % (direct rank 3), Citi 2.00 %, Bank of America 5.00 %, Chase 6.50 %, Wells Fargo wire 7.30 %; flags `estimated`, `spread_estimated`, `fee_date_unknown`. Same percentages as the step 5a demo. Without the flags: no `banks` and no `routes` field, 33 results.
+- M4c is done: bank estimates are live behind `include_banks` (default off).
+
+**Next:** open items: backup check after 06:30 UTC on 2026-12-18 (01:30 Eastern): the log must show `15 tables` and `backup done`; cost check about 2026-12-23; owner to re-check the Coinbase fees (dated 2026-06) and the bank fees (no date) before M6; tell the Money Map owner about the 2 stale `totalCostOn1000USD` values (MX Bank of America, Chase). M5 plan (`docs/m5-plan.md`, draft) needs owner approval; add a bank tool or a `compare_routes` option for banks.
