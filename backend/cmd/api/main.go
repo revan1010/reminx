@@ -62,6 +62,7 @@ func run(log *slog.Logger) error {
 			DB: pool, Store: store.New(pool), Log: log,
 			RateLimit:   httpapi.RateLimit{PerMinute: cfg.RatePerMinute, ClientIPHeader: cfg.ClientIPHeader},
 			CORSOrigins: cfg.CORSOrigins,
+			Agent:       httpapi.Agent{URL: cfg.AgentURL, Token: cfg.AgentToken, PerMinute: cfg.AgentRatePerMinute},
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
@@ -72,7 +73,9 @@ func run(log *slog.Logger) error {
 	errc := make(chan error, 1)
 	go func() {
 		log.Info("api listening", "port", cfg.Port, "rate_limit_per_minute", cfg.RatePerMinute,
-			"client_ip_header", cfg.ClientIPHeader, "cors_origins", cfg.CORSOrigins)
+			"client_ip_header", cfg.ClientIPHeader, "cors_origins", cfg.CORSOrigins,
+			"agent_chat_on", cfg.AgentURL != "", "agent_token_set", cfg.AgentToken != "",
+			"agent_rate_limit_per_minute", cfg.AgentRatePerMinute)
 		errc <- srv.ListenAndServe()
 	}()
 

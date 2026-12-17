@@ -194,6 +194,45 @@ paths:
         "500": { $ref: "#/components/responses/Error" }
         "504": { $ref: "#/components/responses/Error" }
 
+  /v1/agent/chat:
+    post:
+      summary: Ask the Reminx agent one question; the answer streams as server-sent events (M5).
+      description: |
+        Read-only AI agent (Claude) that answers remittance questions with Reminx data. It calls the
+        compare, quotes, history and data-status endpoints, and only copies their numbers.
+        The service keeps no conversation: send the earlier questions and answers as plain text.
+        Roles alternate, starting and ending with `user`; at most 20 user messages (2,000 characters
+        each), 8,000 characters per assistant message, 64 KB per body. No query parameters.
+
+        Limits: the normal rate limit, plus a chat limit per client (default 6 questions per minute),
+        and a daily spend limit for the whole service (then the stream has one `error` event with
+        code `budget_exhausted`). Questions and tool results are sent to Anthropic.
+
+        The 200 response is `text/event-stream`. Events (each `data` is one JSON object):
+        `tool` {name, status: start | done | error}; `text` {text} (a piece of the answer);
+        `done` {text (the full answer: show this one), stop_reason, passes, tools, tokens, cost_usd,
+        seconds, model, request_id}; `fallback` {reason, text} (plain results without AI text when
+        the model is not available); `error` {code, message, request_id} with code budget_exhausted,
+        busy, timeout, model_request_error, internal or agent_stream_error. Lines that start with
+        `:` are pings. The stream ends after one `done`, `fallback` or `error` event.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChatRequest" }
+      responses:
+        "200":
+          description: The answer as server-sent events.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
 components:
   parameters:
     Corridor:
@@ -233,7 +272,7 @@ components:
 
   responses:
     Error:
-      description: Error. Codes include invalid_parameter, invalid_body, unsupported_media_type, body_too_large, too_many_quotes, unknown_corridor, not_found, method_not_allowed, rate_limited (429, with Retry-After), timeout, database_unavailable, internal_error.
+      description: Error. Codes include invalid_parameter, invalid_body, unsupported_media_type, body_too_large, too_many_quotes, unknown_corridor, not_found, method_not_allowed, rate_limited (429, with Retry-After), timeout, database_unavailable, internal_error, agent_unavailable (503: chat off or agent not reachable), agent_error (502).
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -377,6 +416,27 @@ components:
       properties:
         code: { type: string }
         category: { type: string }
+    ChatRequest:
+      type: object
+      additionalProperties: false
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 39
+          items:
+            type: object
+            additionalProperties: false
+            required: [role, content]
+            properties:
+              role: { type: string, enum: [user, assistant] }
+              content: { type: string, minLength: 1, maxLength: 8000 }
+      examples:
+        - messages:
+            - { role: user, content: "Cheapest way to send $200 to the Philippines?" }
+            - { role: assistant, content: "…earlier answer…" }
+            - { role: user, content: "And for cash pickup?" }
     CompareRequest:
       type: object
       additionalProperties: false

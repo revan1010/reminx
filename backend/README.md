@@ -17,6 +17,7 @@ Read-only HTTP API over the Reminx database. M3. Live on Railway: `https://api-p
 | `GET /v1/quotes?corridor=US-IN` | The latest quote per provider, amount and variant (last 7 days). |
 | `GET /v1/quotes/history?corridor=US-IN&amount=100` | Quotes in a time range (default 24 hours, maximum 31 days), newest first. |
 | `POST /v1/compare` | Ranked comparison for one corridor and amount (M4). JSON body, for example `{"corridor":"US-IN","amount":"100"}`. See below. |
+| `POST /v1/agent/chat` | Ask the AI agent one question; the answer streams as server-sent events (M5). See below. |
 
 Rules: money is a decimal string; `null` means unknown; times are UTC; only live data; errors are `{"error": {"code", "message", "request_id"}}`; pages use `limit` (1–200, default 50) and `cursor` (`next_cursor` of the previous page).
 
@@ -64,6 +65,20 @@ Add `"include_banks": true` to get `banks`: estimated bank transfer costs (Bank 
 - Flags: every result has `estimated` and `spread_estimated` (banks do not publish their FX spread); `fee_date_unknown` while the fees have no check date.
 - The API role needs `SELECT` on `bank_fees` and `bank_send_fee_tiers`.
 
+## Agent chat (M5)
+
+`POST /v1/agent/chat` checks the body, applies a chat limit per client IP, and streams the answer of the private agent service (`agent/`, `docs/m5-plan.md` section 12) back unchanged. The Anthropic key is only in the agent service.
+
+```bash
+curl -sN -X POST localhost:8080/v1/agent/chat -H 'Content-Type: application/json' -d '{"messages":[{"role":"user","content":"Cheapest way to send $200 to Mexico?"}]}'
+```
+
+- Body: `{"messages": [...]}`, earlier questions and answers as plain text (roles alternate, last one `user`, at most 20 user messages of 2,000 characters, 64 KB). The same checks run in the agent.
+- Events: `tool`, `text`, `done` (full answer text, cost), `fallback`, `error`. See `openapi.yaml`.
+- `AGENT_URL` empty → 503 `agent_unavailable` (chat off). Agent not reachable → 503; agent error → 502 `agent_error`.
+- The handler sets its own write deadline (95 s), longer than the server `WriteTimeout` (30 s). The agent request ends after 90 s.
+- Requests with the correct `X-Agent-Token` skip the normal per-IP limit (the agent's tool calls all come from one private address). The token does not skip the chat limit.
+
 ## Run
 
 Requires Go 1.27 and a PostgreSQL database with the migrations in `../database/migrations/`.
@@ -79,6 +94,9 @@ DATABASE_URL='postgres:///reminx_dev?host=/tmp' go run ./cmd/api
 | `RATE_LIMIT_PER_MINUTE` | `60` | Requests per minute per client IP. `0` = no limit. Health checks are not limited. |
 | `CLIENT_IP_HEADER` | — | Header with the client IP from the proxy (for example `X-Forwarded-For`; the last entry is used). Empty = TCP peer address. |
 | `CORS_ORIGINS` | — | Comma-separated browser origins (for example `https://app.example.com`). Empty = no browser access from other sites. |
+| `AGENT_URL` | — | Agent service base URL on the private network (for example `http://agent.railway.internal:8000`). Empty = chat off (503). Needs `AGENT_TOKEN`. |
+| `AGENT_TOKEN` | — | Secret shared with the agent service (32 characters or more). Never logged. Use a Railway variable reference. |
+| `AGENT_RATE_LIMIT_PER_MINUTE` | `6` | Chat questions per minute per client IP. `0` = no extra limit. |
 
 Every database connection is read-only (`default_transaction_read_only=on`) with a 5 s `statement_timeout`.
 

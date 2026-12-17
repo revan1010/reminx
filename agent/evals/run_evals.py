@@ -135,10 +135,11 @@ def wilson(k: int, n: int) -> tuple[float, float]:
     return (max(0.0, c - h), min(1.0, c + h))
 
 
-def run(model: str, effort: str, reps: int, only: list[str] | None) -> Path:
+def run(model: str, effort: str, reps: int, only: list[str] | None, stream: bool = False) -> Path:
+    """stream=True: the loop streams each model pass (the agent service path, M5 phase 2)."""
     cfg = config.load()
     claude = anthropic.Anthropic()
-    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + f"-{model}-{effort}"
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + f"-{model}-{effort}" + ("-stream" if stream else "")
     out = Path(__file__).parent / "out" / run_id
     out.mkdir(parents=True)
     cases = [c for c in CASES if not only or c.id in only]
@@ -146,7 +147,9 @@ def run(model: str, effort: str, reps: int, only: list[str] | None) -> Path:
     rows, errors = [], []
     for rep in range(reps):
         for case in cases:
-            agent = Agent(claude, clients[case.env], model, effort=effort)
+            pieces: list[str] = []
+            on_event = (lambda kind, data: pieces.append(data["text"]) if kind == "text" else None) if stream else None
+            agent = Agent(claude, clients[case.env], model, effort=effort, on_event=on_event)
             start = time.monotonic()
             try:
                 ans = agent.ask(case.question)
@@ -171,6 +174,9 @@ def run(model: str, effort: str, reps: int, only: list[str] | None) -> Path:
                 "seconds": round(ans.seconds, 2), "wall_seconds": round(time.monotonic() - start, 2),
                 "messages": _jsonable(agent.messages),
             }
+            if stream and ans.stop_reason == "end_turn":
+                # The streamed text must hold the final answer (whitespace ignored; blocks are joined with \n).
+                row["stream_ok"] = "".join(ans.text.split()) in "".join("".join(pieces).split())
             rows.append(row)
             failed = [k for k, v in checks.items() if not v]
             print(f"rep {rep} {case.id:18} {'PASS' if row['pass'] else 'FAIL'} ${row['cost_usd']:.4f} "
@@ -195,7 +201,10 @@ def report(rows: list[dict[str, Any]], errors: list[dict[str, Any]], model: str,
              f"- Pass rate: **{k}/{n} = {100 * k / max(n, 1):.0f} %** (95 % interval {100 * lo:.0f}–{100 * hi:.0f} %)",
              f"- Not scored (errors): {len(errors)}",
              f"- Cost: ${cost:.4f} total, ${cost / max(n, 1):.4f} per question (model only; no judge)",
-             f"- Time: {sum(r['seconds'] for r in rows) / max(n, 1):.1f} s per question", "",
+             f"- Time: {sum(r['seconds'] for r in rows) / max(n, 1):.1f} s per question",
+             *([f"- Streamed: final answer found in the streamed text in "
+                f"{sum(r['stream_ok'] for r in rows if 'stream_ok' in r)}/{sum('stream_ok' in r for r in rows)} answers"]
+               if any("stream_ok" in r for r in rows) else []), "",
              "| Group | Passed | Cases |", "|---|---|---|"]
     by_tag: dict[str, list[bool]] = defaultdict(list)
     for r in rows:
@@ -222,8 +231,9 @@ if __name__ == "__main__":
     ap.add_argument("--reps", type=int, default=2)
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--rescore", help="Grade a saved run folder again (no API calls).")
+    ap.add_argument("--stream", action="store_true", help="Stream each model pass (agent service path).")
     a = ap.parse_args()
     if a.rescore:
         rescore(Path(a.rescore))
         raise SystemExit(0)
-    run(a.model or config.load().model, a.effort, a.reps, a.only)
+    run(a.model or config.load().model, a.effort, a.reps, a.only, stream=a.stream)

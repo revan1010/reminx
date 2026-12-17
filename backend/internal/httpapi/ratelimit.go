@@ -88,23 +88,35 @@ func (l *limiter) clientIP(r *http.Request) string {
 	return host
 }
 
+// allowRequest takes a token for the client of r. If there is none, it sends 429 and returns false.
+// A zero PerMinute allows every request.
+func (l *limiter) allowRequest(w http.ResponseWriter, r *http.Request) bool {
+	if l.cfg.PerMinute <= 0 {
+		return true
+	}
+	ok, wait := l.allow(l.clientIP(r))
+	if !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+		writeError(w, r, http.StatusTooManyRequests, "rate_limited", "too many requests; try again later")
+	}
+	return ok
+}
+
 // withRateLimit sends 429 when a client makes too many requests.
-// Health checks are not limited (the platform calls them).
-func withRateLimit(l *limiter, next http.Handler) http.Handler {
+// Health checks are not limited (the platform calls them). Requests with the
+// agent token (X-Agent-Token) are not limited: on the private network all agent
+// tool calls come from one address, and the agent has its own limits.
+func withRateLimit(l *limiter, agentToken string, next http.Handler) http.Handler {
 	if l.cfg.PerMinute <= 0 {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" {
+		if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" || tokenOK(agentToken, r.Header.Get("X-Agent-Token")) {
 			next.ServeHTTP(w, r)
 			return
 		}
-		ok, wait := l.allow(l.clientIP(r))
-		if !ok {
-			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
-			writeError(w, r, http.StatusTooManyRequests, "rate_limited", "too many requests; try again later")
-			return
+		if l.allowRequest(w, r) {
+			next.ServeHTTP(w, r)
 		}
-		next.ServeHTTP(w, r)
 	})
 }

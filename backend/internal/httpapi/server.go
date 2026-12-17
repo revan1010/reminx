@@ -22,20 +22,27 @@ type Deps struct {
 
 	RateLimit   RateLimit // zero value: no limit
 	CORSOrigins []string  // empty: no CORS headers
+	Agent       Agent     // zero value: chat off (503); Agent.Token also lets the agent skip the per-IP limit
 }
 
 type api struct {
-	db  Reader
-	log *slog.Logger
-	now func() time.Time
+	db          Reader
+	log         *slog.Logger
+	now         func() time.Time
+	agent       Agent
+	chatLimiter *limiter
 }
 
 // New returns the full API handler with all middleware.
 func New(d Deps) http.Handler {
-	a := &api{db: d.Store, log: d.Log, now: d.Now}
+	a := &api{db: d.Store, log: d.Log, now: d.Now, agent: d.Agent}
 	if a.now == nil {
 		a.now = time.Now
 	}
+	if a.agent.Client == nil {
+		a.agent.Client = newAgentClient()
+	}
+	a.chatLimiter = newLimiter(RateLimit{PerMinute: d.Agent.PerMinute, ClientIPHeader: d.RateLimit.ClientIPHeader}, a.now)
 
 	mux := http.NewServeMux()
 	for _, rt := range a.routes(d) {
@@ -43,7 +50,7 @@ func New(d Deps) http.Handler {
 	}
 
 	var h http.Handler = withErrorFormat(mux)
-	h = withRateLimit(newLimiter(d.RateLimit, a.now), h)
+	h = withRateLimit(newLimiter(d.RateLimit, a.now), d.Agent.Token, h)
 	h = withCORS(d.CORSOrigins, h)
 	h = withRecover(d.Log, h)
 	h = withSecurityHeaders(h)
@@ -68,6 +75,7 @@ func (a *api) routes(d Deps) []route {
 		{"GET /v1/quotes", a.quotes},
 		{"GET /v1/quotes/history", a.quoteHistory},
 		{"POST /v1/compare", a.compare},
+		{"POST /v1/agent/chat", a.agentChat},
 	}
 }
 

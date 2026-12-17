@@ -816,4 +816,29 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
   - No token → 401. Log lines: no question or answer text.
   - Total paid cost of all local checks and stall tests: about $0.011.
 
-**Next:** step 5d-2 (Go `POST /v1/agent/chat`, OpenAPI, tests; Go skips the per-IP limit for a correct `X-Agent-Token`), then 5d-3 (local eval run on the streaming loop, paid, ask). Nothing is committed yet. Open items unchanged: backup check after 06:30 UTC on 2026-12-18 (`15 tables`, `backup done`).
+- Commit `c3f5589` (owner approved) pushed at 21:58:48 UTC (16:58:48 Eastern). All 6 services SKIPPED (no watch path on `/agent`).
+
+**Next:** step 5d-2 (Go `POST /v1/agent/chat`, OpenAPI, tests; Go skips the per-IP limit for a correct `X-Agent-Token`), then 5d-3 (local eval run on the streaming loop, paid, ask). Open items unchanged: backup check after 06:30 UTC on 2026-12-18 (`15 tables`, `backup done`).
+
+## 2026-12-17 — M5 step 5d-2: Go `POST /v1/agent/chat` (local)
+
+- New `backend/internal/httpapi/agent.go`: `POST /v1/agent/chat`. It checks the body (same rules as the agent: roles alternate, last one `user`, at most 20 user messages of 2,000 characters, 8,000 per assistant message, 64 KB, no query, `application/json`), applies the chat limit per client IP, re-encodes the checked body, and sends it to `AGENT_URL/chat` with `X-Agent-Token` and `X-Request-Id`. The SSE answer streams back unchanged (flush after each read). Own write deadline 95 s (server `WriteTimeout` stays 30 s for other routes); agent request context 90 s; response header timeout 15 s; no redirects.
+- Errors: `AGENT_URL` empty or agent not reachable → 503 `agent_unavailable`; agent non-200 or not a stream → 502 `agent_error` (agent text is not passed on); stream breaks → a last `event: error` with `agent_stream_error`.
+- Rate limits: new chat limiter (`AGENT_RATE_LIMIT_PER_MINUTE`, default 6) after the body check, so bad bodies use no chat token. The normal per-IP limit skips requests with the correct `X-Agent-Token` (constant-time compare; an empty configured token never matches). The token does not skip the chat limit.
+- Config: `AGENT_URL` (base URL, no path, no user info; needs `AGENT_TOKEN`), `AGENT_TOKEN` (32 characters or more), `AGENT_RATE_LIMIT_PER_MINUTE`. `Config.String()` hides `DATABASE_URL` and the token. Start log: `agent_chat_on`, `agent_token_set`, chat limit (no secrets). `statusRecorder.Unwrap` for `http.ResponseController`.
+- `openapi.yaml`: the path, `ChatRequest`, events, new error codes. `backend/README.md` updated. Agent `server.py`: request ids may contain `.` (same rule as Go).
+- Tests: `go test ./...` → **69 tests pass** (was 61; new: config, chat off, 16 bad requests + query + 405 + 2,000 two-byte characters allowed, real-server stream with a 300 ms `WriteTimeout` and a 600 ms stream (first event before the end, stream unchanged, token and request id to the agent, client token not passed on), agent 400/401/500/JSON 200 → 502, agent down → 503, broken stream, chat limit, token skips the IP limit only). `go vet` and `gofmt` clean. Agent: 134 passed.
+- Local end-to-end at 22:03 UTC (17:03 Eastern): curl → local Go API (port 8089, chat limit 1/min, no database use) → local agent (8090) → public Reminx API. `$500 to Mexico`: HTTP 200 `text/event-stream`, `X-Request-Id: e2e.q1` kept through both services, 6 tool and 132 text events, `done` after 9.0 s, 2 passes, $0.0016. Second question → 429 with `Retry-After: 51`. No log line holds the token or the question text.
+- Read of the answer: numbers match the tool results. One small wording fault: the route line said "fees last checked in June 2026 (`fee_date_unknown`)"; the date is the on-ramp check date and the flag is about another leg. Not a money number.
+
+**Next:** step 5d-3 (local eval run on the streaming loop, 25 × 2, about $0.06, ask first). Then 5e-1 (commit and push of `backend/**` with the chat off: redeploys `api`, ask first).
+
+## 2026-12-17 — M5 step 5d-3: eval run on the streaming loop (owner approved)
+
+- `evals/run_evals.py`: new `--stream` option. The loop then streams each model pass (the agent service path). Each `end_turn` answer also gets a `stream_ok` check (the final answer is in the streamed text, whitespace ignored); not part of the pass rule. Run folder name ends in `-stream`.
+- Run `20261217T220502Z-claude-haiku-5-5-medium-stream` at 22:05–22:11 UTC (17:05–17:11 Eastern), Haiku 5.5, effort `medium`, 25 cases × 2, 0 errors, **$0.0595** ($0.0012 per question, 7.1 s per question).
+- **49/50 = 98 %** (95 % interval 90–100 %), the same as phase 1. Streamed text held the final answer in 50/50 answers. All groups 100 % except ranking 11/12.
+- The one failure (read in full): `rank-ng-50` rep 1, "How much will my brother in Nigeria get if I send $50?". The answer gave the route amounts as a rounded range "around 72,800–74,900 NGN", which is not in the tool result (`grounded` check correct). The same answer had smaller faults that no check covers: it said the routes "show higher amounts" while 72,800 is less than the rank-1 quote, and "5 of 13 direct quotes" with 4 rows in the table. Model quality, not streaming. Same kind of fault as phase 1 (1-cent rounding).
+- Possible later fix (not done): a prompt rule "copy amounts exactly; never round to a range", and an eval check for the "N of M shown" count against the table.
+
+**Next:** 5e-1: commit and push (`backend/**` → redeploys `api` with the chat off, `AGENT_URL` empty; ask first). Then 5e-2: new Railway service `agent` (cost, settings, variables: ask).

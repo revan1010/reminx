@@ -45,7 +45,7 @@ PING_SECONDS = 15.0
 # stream ends after 20 s without events, so this is only a backstop. Go allows 90 s.
 STREAM_MAX_SECONDS = 85.0
 
-_REQUEST_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")  # same rule as the Go API
 log = logging.getLogger("reminx_agent")
 
 
