@@ -953,3 +953,11 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - Checks: `npm test` → **93 passed** (new: table test); `tsc` 0 errors; `eslint` 0 problems; `next build` → static `out/` (904 KB). Fake stream in the browser: the table shows as a real table, no raw `|---|`. No paid calls.
 
 **Next:** step 6e-1 (commit and push of `web/**` and docs; no deploy yet) after owner approval. Before 6e-2 (go-live): owner re-checks the Coinbase and bank fees.
+
+## 2026-12-17 — M6 step 6e-1: commit and push (owner approved)
+
+- Commit `4f43c7d` (59 files: `web/**`, `docs/m6-plan.md`, this log, `.claude/launch.json`); secret scan clean; no `.env`, `node_modules`, `out` or `.next` staged. Pushed at 23:38:01 UTC (18:38:01 Eastern).
+- Railway: all 7 services `SKIPPED` at 23:38:04 UTC (`api`, `agent`, 4 ingestion services, `backup-reminx`). No deploy; `/readyz` ready. There is no `web` service yet.
+
+**Next:** step 6e-2 (go-live) after owner approval: new Railway service `web` (Dockerfile: Node build → Caddy static files), Railway domain, `CORS_ORIGINS` on `api` (redeploys `api`), 3 live questions from the live page (about $0.005). Before it: the owner re-checks the Coinbase on-ramp fees and the bank fees. The Dockerfile and Caddyfile are not written yet.
+- 2026-12-17 about 23:45 UTC (18:45 Eastern): the owner reports that the Coinbase on-ramp fees and the bank fees are re-checked ("Fees checked, go on"); no fee change reported, so no new migration.
