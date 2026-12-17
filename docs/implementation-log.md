@@ -649,4 +649,14 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - Checks: `sh -n` ok; the list matches every `CREATE TABLE` in migrations 0001–0005, plus `schema_migrations` (made by the migrate tool).
 - Push redeploys `backup-reminx` only. Proof: the next scheduled run (06:30 UTC on 2026-12-18, 01:30 Eastern) must log `13 tables` and `backup done`.
 
+## 2026-12-17 — M4c step 1: migration 0006 bank fee schedules (owner approved the M4c plan)
+
+- Plan: `docs/m4c-plan.md`, approved with the 3 recommended answers: separate `banks` section with `direct_rank`; the 4 US-DO USD-payout wires excluded with reason `usd_payout`; Money Map values used now with `fee_date_unknown`, re-check before M6.
+- `scripts/money-map-banks.py` reads Money Map `traditional.json` (commit 6f0a515) as exact decimals and prints the seed SQL. Fee reading as Money Map `extractFeeValues()`: missing min or max = value.
+- `database/migrations/0006_bank_fees.sql`: tables `bank_fees` (40 rows: 10 corridors, 2–5 banks each) and `bank_send_fee_tiers` (10 rows: Chase $5 up to $4,999, $0 above). CHECKs: fees ≥ 0, min ≤ typical ≤ max, SWIFT all-or-none, spread < 100 %. `checked_on` NULL for all rows.
+- Ingestion tests: 142 pass (new 0006 test: counts per corridor, flat fee xor tiers, 4 USD payouts in US-DO, exact values, refused bad rows). Typecheck ok.
+- Independent check (rows read back from PGlite, compared with `traditional.json`): 40 rows and 10 tiers, 0 mismatches.
+- Money Map finding: the formula cost at $1,000 equals Money Map's stored `totalCostOn1000USD` for 38 of 40 entries. Not equal: `bank_of_america_wire_mx` (formula 50, stored 30) and `chase_wire_mx` (formula 65, stored 45); both differ by the $20 receive fee. The dashboard computes with the formula, so Reminx uses the formula.
+- Not done: apply 0006 (step 2, needs approval).
+
 **Next:** open items: check the 2026-12-18 backup log (`13 tables`); cost check about 2026-12-23; owner to re-check the Coinbase fees (dated 2026-06) before M6. M5 (Python agent) brainstorm started; M5 plan and M6 (frontend) need owner approval.

@@ -11,7 +11,7 @@ test('migrations apply on an empty database and seed providers and corridors', a
   const db = await createTestDb({ migrate: false });
   try {
     const first = await migrate(db);
-    assert.deepEqual(first.applied, ['0001_core.sql', '0002_remittance.sql', '0003_fx.sql', '0004_network_fees.sql', '0005_routes.sql']);
+    assert.deepEqual(first.applied, ['0001_core.sql', '0002_remittance.sql', '0003_fx.sql', '0004_network_fees.sql', '0005_routes.sql', '0006_bank_fees.sql']);
 
     const providers = await db.query<{ slug: string }>("SELECT slug FROM providers WHERE source_type = 'website_endpoint' ORDER BY slug");
     assert.deepEqual(providers.rows.map((r) => r.slug), ['western_union', 'wise']);
@@ -22,7 +22,7 @@ test('migrations apply on an empty database and seed providers and corridors', a
 
     const second = await migrate(db);
     assert.deepEqual(second.applied, []);
-    assert.equal(second.skipped.length, 5);
+    assert.equal(second.skipped.length, 6);
   } finally {
     await db.close();
   }
@@ -57,6 +57,57 @@ test('0005 seeds the M4b route data and allows ETH bids', async () => {
       "SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'exchange_bids_asset_check'")).rows[0]?.def ?? '';
     assert.match(check, /'ETH'/);
     assert.doesNotMatch(check, /'BTC'/);
+  } finally {
+    await db.close();
+  }
+});
+
+test('0006 seeds the M4c bank fee schedules (Money Map traditional.json)', async () => {
+  const db = await createTestDb();
+  try {
+    const n = async (sql: string) => (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM (${sql}) x`)).rows[0]?.n;
+    assert.equal(await n('SELECT 1 FROM bank_fees'), 40);
+    assert.equal(await n('SELECT 1 FROM bank_send_fee_tiers'), 10);
+    const perCorridor = await db.query<{ code: string; n: number }>(
+      'SELECT c.code, count(*)::int AS n FROM bank_fees b JOIN corridors c ON c.id = b.corridor_id GROUP BY c.code ORDER BY c.code');
+    assert.deepEqual(Object.fromEntries(perCorridor.rows.map((r) => [r.code, r.n])), {
+      'US-AR': 4, 'US-BR': 3, 'US-DO': 5, 'US-GT': 3, 'US-ID': 4, 'US-IN': 5, 'US-MX': 5, 'US-NG': 4, 'US-PH': 5, 'US-TR': 2,
+    });
+    // A row has a flat send fee or tiers, never both and never neither.
+    assert.equal(await n(`SELECT 1 FROM bank_fees b WHERE (b.send_fee_typ IS NULL) =
+      EXISTS (SELECT 1 FROM bank_send_fee_tiers t WHERE t.bank_fee_id = b.id)`), 40);
+    // One row per bank product and corridor.
+    assert.equal(await n('SELECT 1 FROM bank_fees GROUP BY bank, product, corridor_id HAVING count(*) > 1'), 0);
+    // Payout: the destination currency, except 4 US-DO wires that pay USD. No check date (unknown).
+    assert.equal(await n(`SELECT 1 FROM bank_fees b JOIN corridors c ON c.id = b.corridor_id
+      WHERE b.payout_currency <> c.destination_currency`), 4);
+    assert.equal(await n(`SELECT 1 FROM bank_fees b JOIN corridors c ON c.id = b.corridor_id
+      WHERE b.payout_currency = 'USD' AND c.code = 'US-DO'`), 4);
+    assert.equal(await n('SELECT 1 FROM bank_fees WHERE checked_on IS NOT NULL'), 0);
+    // Exact values survive: SWIFT range, spread decimals, ExpressSend limits, Chase tiers.
+    const boaIn = (await db.query<Record<string, string>>(
+      `SELECT swift_fee_min::text, swift_fee_typ::text, swift_fee_max::text, spread_pct_typ::text
+         FROM bank_fees WHERE method_id = 'bank_of_america_wire_in'`)).rows[0];
+    assert.deepEqual(boaIn, { swift_fee_min: '10.0000', swift_fee_typ: '15.0000', swift_fee_max: '25.0000', spread_pct_typ: '3.0000' });
+    assert.equal(await n('SELECT 1 FROM bank_fees WHERE swift_fee_typ IS NOT NULL'), 1);
+    const wfMx = (await db.query<Record<string, string>>(
+      `SELECT spread_pct_min::text, spread_pct_max::text, min_amount_usd::text, max_amount_usd::text
+         FROM bank_fees WHERE method_id = 'wells_fargo_expresssend_mx'`)).rows[0];
+    assert.deepEqual(wfMx, { spread_pct_min: '1.0200', spread_pct_max: '1.7300', min_amount_usd: '25.0000', max_amount_usd: '5000.0000' });
+    assert.equal(await n("SELECT 1 FROM bank_fees WHERE product = 'expresssend' AND min_amount_usd = 25 AND max_amount_usd = 5000"), 5);
+    const tiers = await db.query<{ max: string; typ: string }>(
+      `SELECT t.max_amount_usd::text AS max, t.fee_typ::text AS typ FROM bank_send_fee_tiers t
+         JOIN bank_fees b ON b.id = t.bank_fee_id WHERE b.method_id = 'chase_wire_mx' ORDER BY t.max_amount_usd`);
+    assert.deepEqual(tiers.rows, [{ max: '4999.0000', typ: '5.0000' }, { max: '10000.0000', typ: '0.0000' }]);
+    // min <= typical <= max, and a half-filled SWIFT fee, are refused.
+    const ins = (cols: string, vals: string) => db.query(`INSERT INTO bank_fees (method_id, bank, product, name, corridor_id, payout_currency,
+      receive_fee_min, receive_fee_typ, receive_fee_max, spread_pct_min, spread_pct_typ, spread_pct_max, source${cols})
+      SELECT 'x', 'citi', 'wire', 'x', id, 'MXN', 0, 0, 0, 1, 2, 3, 't'${vals} FROM corridors WHERE code = 'US-MX'`);
+    await assert.rejects(db.query(`INSERT INTO bank_fees (method_id, bank, product, name, corridor_id, payout_currency,
+      receive_fee_min, receive_fee_typ, receive_fee_max, spread_pct_min, spread_pct_typ, spread_pct_max, source)
+      SELECT 'x', 'citi', 'wire', 'x', id, 'MXN', 0, 0, 0, 3, 2, 1, 't' FROM corridors WHERE code = 'US-MX'`));
+    await assert.rejects(ins(', swift_fee_typ', ', 5'));
+    await ins('', '');  // a valid row is accepted
   } finally {
     await db.close();
   }
