@@ -685,4 +685,33 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - `go test`: 61 pass, 0 skipped; vet and gofmt clean; secret scan clean.
 - Not done: production demo, `GRANT SELECT` on the 2 tables, backup `TABLES` (step 5); push (step 6).
 
+## 2026-12-17 — M4c step 5a: demo on production data, backup list
+
+- One tunnel use (owner approved), about 19:29 to 19:32 UTC (14:29 to 14:32 Eastern); local API from `ca141c1` on port 8089, read-only (`default_transaction_read_only=on`, user `postgres`); API and tunnel stopped by process ID; password file, binary, log and response files deleted.
+- 30 calls (10 corridors × $100, $1,000, $5,000) with `include_banks`: 30 × HTTP 200, all with `banks`; API log 0 warnings or errors.
+
+| Corridor | Banks | Best bank at $1,000 (cost %) | Its `direct_rank` | Best direct (cost %) |
+|---|---|---|---|---|
+| US-MX | 5 | Wells Fargo ExpressSend (1.62) | 3 | Wise (0.79) |
+| US-IN | 5 | Wells Fargo ExpressSend (1.55) | 7 | WU (0.54) |
+| US-PH | 5 | Wells Fargo ExpressSend (1.93) | 6 | Wise (0.74) |
+| US-DO | 1 (4 `usd_payout`) | Wells Fargo ExpressSend (1.75) | 1 | WU (2.49) |
+| US-GT | 3 | Wells Fargo ExpressSend (1.36) | 3 | WU (1.30) |
+| US-BR | 3 | Bank of America (1.18) | 3 | WU (1.13) |
+| US-TR | 2 | Citi (3.00) | 10 | Wise (0.73) |
+| US-AR | 4 | Citi (6.50) | 16 | WU (−2.69) |
+| US-NG | 4 | Citi (1.50) | 11 | Wise (−8.19) |
+| US-ID | 4 | Bank of America (5.50) | 13 | Wise (0.64) |
+
+- At $100 fixed fees dominate (for example US-AR best bank 15.50 %, US-TR 12.00 %); at $5,000 the best bank beats every direct quote in US-DO and US-GT (`direct_rank` 1).
+- `backup/backup.sh`: `TABLES` now 15 (added `bank_fees`, `bank_send_fee_tiers`); `sh -n` ok; matches every `CREATE TABLE` in 0001–0006 plus `schema_migrations`.
+- Not done: `GRANT SELECT` to `reminx_api` (needs approval), push.
+
+## 2026-12-17 — M4c step 5b: read grant for the bank tables (owner approved)
+
+- One tunnel use (owner approved), about 19:31 to 19:32 UTC (14:31 to 14:32 Eastern); stopped by process ID, password file deleted.
+- Before: `reminx_api` had `SELECT` on 11 tables.
+- `GRANT SELECT ON bank_fees, bank_send_fee_tiers TO reminx_api` on `reminx`, committed 19:31:27 UTC.
+- Check (read-only transaction, `SET LOCAL ROLE reminx_api`): `bank_fees` 40 and `bank_send_fee_tiers` 10 rows readable; `ingestion_errors` still refused (permission denied). Now 13 tables with `SELECT`, 0 other privileges.
+
 **Next:** open items: check the 2026-12-18 backup log (`13 tables`); cost check about 2026-12-23; owner to re-check the Coinbase fees (dated 2026-06) before M6. M5 (Python agent) brainstorm started; M5 plan and M6 (frontend) need owner approval.
