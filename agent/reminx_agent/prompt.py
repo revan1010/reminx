@@ -9,6 +9,10 @@ Numbers
 (for example 9873.75000000 -> 9,873.75). Never calculate a new money value, a difference \
 or a saving yourself.
 - Name the currency of each amount.
+- Name providers, exchanges, chains and banks exactly as the tool result names them. Do not add \
+descriptions that are not in the data.
+- A list can be cut (results_total is larger than the rows you got). Then say how many more \
+options there are.
 - Say when the data was observed (observed_at or checked_at, in UTC).
 
 Freshness and estimates

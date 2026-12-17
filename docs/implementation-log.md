@@ -754,4 +754,21 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 
 - **Owner decision (20:07 UTC, 15:07 Eastern): default model Haiku 5.5** (`claude-haiku-5-5`). `config.py`, `docs/m5-plan.md` (status, section 9, costs) and `agent/README.md` updated.
 
-**Next:** step 5a-2: CLI (`reminx_agent/cli.py`) and 3 example chats with turn, tool and token counts and cost. Open items unchanged: backup check after 06:30 UTC on 2026-12-18 (`15 tables`, `backup done`); cost check about 2026-12-23; Coinbase and bank fee re-check before M6.
+## 2026-12-17 — M5 step 5a-2: terminal chat and example chats — step 5a-2 done
+
+- Commit `d713ef2` (loop, model test, Haiku 5.5 default) pushed at 20:08 UTC (15:08 Eastern).
+- New `agent/reminx_agent/cli.py`: terminal chat (`/new`, `/quit`, 20 questions per conversation) and `--ask` (one or more questions in one conversation, then exit). One stats line per answer: passes, tools, tokens, cost, time. Claude API errors (key, permission, rate limit, 4xx, 5xx, network) give a short message; the failed question leaves the history.
+- New `agent/tests/test_loop.py` (fake Claude client): all tool results in one message with matching ids, usage and cost sum, Haiku request settings (adaptive thinking, effort, caching, no fallback, no temperature), fallback on Sonnet, tool error with `is_error`, pass limit, refusal and `max_tokens` texts, history. `uv run pytest -q` → 38 passed.
+- Example chats on Haiku 5.5, effort `medium`, 20:10–20:12 UTC (15:10–15:12 Eastern), total $0.0074:
+
+| Chat | Question(s) | Tools | Passes | Cost | Time |
+|---|---|---|---|---|---|
+| 1 | Cheapest way to send $200 to the Philippines? | corridors, data status, compare | 3 | $0.0015 | 8.4 s |
+| 1 (follow-up) | And if my family needs cash pickup? | compare (pay_out cash_pickup) | 2 | $0.0012 | 5.0 s |
+| 2 | How did Wise's price for $500 to Mexico change over the last 24 hours? | history, data status | 2 | $0.0013 | 7.4 s |
+| 3 | Is my bank cheaper than Wise for $1,000 to Mexico? | corridors, data status, compare, latest quotes | 2 | $0.0019 | 9.1 s |
+
+- Read of the answers: numbers match the API; data times given; estimates and flags explained; the follow-up used the conversation (corridor and amount kept); chat 3 said that Reminx has no data on the user's own bank and showed the tracked banks with typical and min–max values.
+- Problems found: (1) chat 1 named the off-ramp "Coins.ph-style" (data: `coins_pro`). Fix: 2 prompt rules (use names exactly as in the data; say how many options a cut list leaves out). Rerun at 20:11 UTC ($0.0015): name correct ("Coins Pro"). (2) In the rerun the model counted the left-out options wrongly ("2 more direct quotes" with `results_total` 21). Not a money number; add an eval case in step 5c (or give the counts in the tool result).
+
+**Next:** step 5b (limits, error handling, deterministic fallback when the model is not available). Open items unchanged: backup check after 06:30 UTC on 2026-12-18 (`15 tables`, `backup done`); cost check about 2026-12-23; Coinbase and bank fee re-check before M6.

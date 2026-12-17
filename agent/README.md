@@ -2,7 +2,7 @@
 
 A read-only Python agent that answers remittance questions with Reminx data. Plan: [`docs/m5-plan.md`](../docs/m5-plan.md).
 
-Status: **step 5a-2 in progress**. Done: tools and unit tests (5a-1), the manual loop (`reminx_agent/loop.py`), the system prompt, and a model test (`evals/compare_models.py`, paid). The CLI comes next.
+Status: **step 5a-2 done** (tools, manual loop, system prompt, terminal chat, model test). Next: step 5b (limits and error handling).
 
 ## Setup
 
@@ -12,13 +12,25 @@ Needs [`uv`](https://docs.astral.sh/uv/) (`brew install uv`). `uv` gets Python 3
 cd agent && uv sync
 ```
 
+## Chat (paid: each question calls the Claude API)
+
+```bash
+cd agent && uv run python -m reminx_agent.cli
+```
+
+```bash
+cd agent && uv run python -m reminx_agent.cli --ask "Cheapest way to send $200 to the Philippines?" --ask "And for cash pickup?"
+```
+
+In the chat: `/new` starts again, `/quit` ends. Each answer ends with one line: model passes, tools, tokens, cost and time. With Haiku 5.5 one question costs about $0.001–0.002.
+
 ## Tests (free, offline)
 
 ```bash
 cd agent && uv run pytest -q
 ```
 
-The tests use a fake Go API (`httpx.MockTransport`). They make no network calls and no model calls.
+The tests use a fake Go API (`httpx.MockTransport`) and a fake Claude client. They make no network calls and no model calls.
 
 ## Tools
 
