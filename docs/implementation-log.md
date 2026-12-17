@@ -961,3 +961,24 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 
 **Next:** step 6e-2 (go-live) after owner approval: new Railway service `web` (Dockerfile: Node build → Caddy static files), Railway domain, `CORS_ORIGINS` on `api` (redeploys `api`), 3 live questions from the live page (about $0.005). Before it: the owner re-checks the Coinbase on-ramp fees and the bank fees. The Dockerfile and Caddyfile are not written yet.
 - 2026-12-17 about 23:45 UTC (18:45 Eastern): the owner reports that the Coinbase on-ramp fees and the bank fees are re-checked ("Fees checked, go on"); no fee change reported, so no new migration.
+
+## 2026-12-17 — M6 step 6e-2 part 1: Dockerfile commit and Railway service `web` (owner approved)
+
+- Commit `d9f45db` (`web/Dockerfile`, `web/Caddyfile`, `web/.dockerignore`, this log); secret scan clean. Pushed at 23:43:41 UTC (18:43:41 Eastern). `api` and `agent` `SKIPPED`; `/readyz` 200.
+- New Railway service `web` (`railway add --service web`, then `railway unlink --service --yes`). Variables: `NEXT_PUBLIC_API_URL=https://api-production-3e0814a7.up.railway.app`, `PORT=8080` (set with `--stdin --skip-deploys`). Settings by API: root `/web`, watch `/web/**`, health `/` (60 s), On Failure ×5, no sleep. The build uses `web/Dockerfile` (found by Railway in the root folder).
+- Repo connected at 23:45:07 UTC. First deployment `8f61e54b` SUCCESS at 23:45:54 UTC (18:45 Eastern). Build log: only the known ESLint peer warnings.
+- Railway domain `https://web-production-d45a6eaa.up.railway.app` (port 8080).
+- Live checks (free): `/` 200 gzip, `<h1>Reminx`; CSP with `connect-src 'self' https://api-production-3e0814a7.up.railway.app`; HSTS, `nosniff`, `X-Frame-Options DENY`, Referrer-Policy and Permissions-Policy present; pages `no-cache`, `/_next/static/*` `immutable`; unknown path 404. The API URL is in the built JS.
+- CORS: the API sends no `Access-Control-Allow-Origin` for the web origin yet (`CORS_ORIGINS` empty), so the live page cannot load data yet.
+
+**Next:** part 2 after owner approval: `CORS_ORIGINS=https://web-production-d45a6eaa.up.railway.app` on `api` (redeploys `api`), then live checks and 3 paid questions from the live page (about $0.005).
+
+## 2026-12-17 — M6 step 6e-2 part 2: CORS on `api` and live checks (owner approved)
+
+- `CORS_ORIGINS=https://web-production-d45a6eaa.up.railway.app` set on `api` with `--stdin` at 23:47:11 UTC (18:47 Eastern). Deployment `ad296f9b` SUCCESS 23:47 UTC; `/readyz` 200.
+- CORS checks: GET from the web origin → `Access-Control-Allow-Origin` = web origin, `Expose-Headers: X-Request-Id, Retry-After`, `Vary: Origin`. Preflight `POST /v1/agent/chat` from the web origin → 204, methods GET/HEAD/POST, headers Content-Type/X-Request-Id, max-age 600. Other origin → no CORS header (GET 200 without header; preflight 405).
+- The in-app browser cannot open outside sites, so the live check used curl with the same requests and the web `Origin` header.
+- 3 paid questions (`web.6e2.q1`–`q3`, Haiku 5.5): all HTTP 200 with the CORS header, first byte under 0.1 s, 5.6–10.9 s total, outcome `answer`. Costs $0.001842 + $0.001863 + $0.000717 = **$0.0044** (estimate $0.005). q3 was a follow-up with history (`user_messages=2`). q1 numbers (Wise, 500 USD → 9,875.43 MXN, fee 4.34 USD) match `POST /v1/compare`. Agent `budget_spent_usd` = 0.009852 of 0.50.
+- One public chat request not from us at 23:38:23 UTC (`get_data_status` only, $0.000475).
+
+**M6 status:** the frontend is live at `https://web-production-d45a6eaa.up.railway.app`. Open: commit of these log entries (owner approval).
