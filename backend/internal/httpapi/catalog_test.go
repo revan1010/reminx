@@ -171,6 +171,9 @@ func (f fakeReader) CompareQuotes(context.Context, store.CompareFilter) ([]store
 func (f fakeReader) LatestReference(context.Context, string, string, time.Duration) (*store.FXRate, error) {
 	return nil, f.err
 }
+func (f fakeReader) RouteData(context.Context, string, time.Time) (*store.RouteData, error) {
+	return nil, f.err
+}
 func (f fakeReader) LatestQuotes(context.Context, store.LatestFilter) ([]store.Quote, error) {
 	return nil, f.err
 }

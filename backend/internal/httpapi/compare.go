@@ -35,12 +35,13 @@ var compareNotes = []string{
 }
 
 type compareRequest struct {
-	Corridor     string   `json:"corridor"`
-	Amount       string   `json:"amount"`
-	Provider     string   `json:"provider"`
-	PayIn        []string `json:"pay_in"`
-	PayOut       []string `json:"pay_out"`
-	IncludeStale bool     `json:"include_stale"`
+	Corridor      string   `json:"corridor"`
+	Amount        string   `json:"amount"`
+	Provider      string   `json:"provider"`
+	PayIn         []string `json:"pay_in"`
+	PayOut        []string `json:"pay_out"`
+	IncludeStale  bool     `json:"include_stale"`
+	IncludeRoutes bool     `json:"include_routes"`
 }
 
 type referenceJSON struct {
@@ -83,6 +84,7 @@ type compareResponse struct {
 	Results              []compareResultJSON `json:"results"`
 	Excluded             []excludedJSON      `json:"excluded"`
 	Notes                []string            `json:"notes"`
+	Routes               *routesJSON         `json:"routes,omitempty"` // only with include_routes
 }
 
 // compare serves POST /v1/compare: ranked, comparable quotes for one corridor and amount.
@@ -123,13 +125,27 @@ func (a *api) compare(w http.ResponseWriter, r *http.Request) {
 		StaleAfterHours: staleAfter.Hours(), ReferenceWindowHours: refWindow.Hours(),
 		Results: []compareResultJSON{}, Excluded: []excludedJSON{}, Notes: compareNotes,
 	}
-	if len(rows) == 0 {
+
+	// Routes need the corridor currencies even when there is no quote.
+	var routeData *store.RouteData
+	var base, quote string
+	if req.IncludeRoutes {
+		routeData, err = a.db.RouteData(ctx, req.Corridor, now.Add(-latestWindow))
+		if err != nil {
+			a.dbError(w, r, err)
+			return
+		}
+		base, quote = routeData.SourceCurrency, routeData.DestinationCurrency
+	} else if len(rows) > 0 {
+		// All quotes of one corridor have the same currencies.
+		base, quote = rows[0].SendCurrency, rows[0].ReceiveCurrency
+	}
+	if base == "" {
 		writeJSON(w, http.StatusOK, resp)
 		return
 	}
 
-	// All quotes of one corridor have the same currencies.
-	ref, err := a.db.LatestReference(ctx, rows[0].SendCurrency, rows[0].ReceiveCurrency, refWindow)
+	ref, err := a.db.LatestReference(ctx, base, quote, refWindow)
 	if err != nil {
 		a.dbError(w, r, err)
 		return
@@ -167,6 +183,17 @@ func (a *api) compare(w http.ResponseWriter, r *http.Request) {
 	for _, ex := range out.Excluded {
 		q := byID[ex.QuoteID]
 		resp.Excluded = append(resp.Excluded, excludedJSON{QuoteID: ex.QuoteID, Provider: q.ProviderSlug, Variant: q.VariantKey, Reason: ex.Reason})
+	}
+
+	if routeData != nil {
+		var brl *store.FXRate
+		if strings.EqualFold(quote, "BRL") {
+			brl = ref
+		} else if brl, err = a.db.LatestReference(ctx, "USD", "BRL", refWindow); err != nil {
+			a.dbError(w, r, err)
+			return
+		}
+		resp.Routes = buildRoutes(req, now, routeData, in.Reference, brl, out.Results)
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

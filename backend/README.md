@@ -39,6 +39,21 @@ Rules: money is a decimal string; `null` means unknown; times are UTC; only live
 curl -s -X POST localhost:8080/v1/compare -H 'Content-Type: application/json' -d '{"corridor":"US-IN","amount":"100"}'
 ```
 
+### Stablecoin routes (M4b)
+
+Add `"include_routes": true` to get `routes`: estimated routes USD → USDC/USDT on Coinbase → send on a chain → sale on a local exchange. Default off: M4a clients see no change.
+
+| Leg | Data |
+|---|---|
+| On-ramp | `onramp_fees` (Coinbase ACH or card fee and spread, static) |
+| Transfer | `send_fees` (free, flat, or gas × ETH/USD × markup); gas from `network_fee_observations`; ETH/USD = Mercado Bitcoin ETH-BRL bid ÷ USD→BRL reference |
+| Off-ramp | newest `exchange_bids` best bid; `offramp_fees` (trade fee, taxes, withdrawal fee, stamp duty, minimum); `ramp_chains` |
+
+- One result per funding method, asset and exchange: the cheapest chain. Other chains are in `alternatives`.
+- `direct_rank`: the rank the route would have among the direct results.
+- Each leg lists its evidence (`table:id`). Every route has the flag `estimated`. Math: `internal/engine/routes.go`.
+- The API role needs `SELECT` on `exchange_bids`, `network_fee_observations`, `onramp_fees`, `send_fees`, `offramp_fees`, `ramp_chains`.
+
 ## Run
 
 Requires Go 1.27 and a PostgreSQL database with the migrations in `../database/migrations/`.

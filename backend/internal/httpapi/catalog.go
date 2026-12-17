@@ -27,6 +27,7 @@ type Reader interface {
 	QuoteHistory(ctx context.Context, f store.HistoryFilter) ([]store.Quote, error)
 	CompareQuotes(ctx context.Context, f store.CompareFilter) ([]store.Quote, error)
 	LatestReference(ctx context.Context, base, quote string, window time.Duration) (*store.FXRate, error)
+	RouteData(ctx context.Context, corridor string, since time.Time) (*store.RouteData, error)
 }
 
 // listBody is the response format for lists: {"data": [...]}.

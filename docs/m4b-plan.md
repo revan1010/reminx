@@ -141,3 +141,12 @@ backend/internal/httpapi/, backend/openapi.yaml, backend/README.md, docs/impleme
 | Money Map cost engine | On-ramp = Coinbase retail fees (static, owner observed); network fee = Coinbase send-fee model; chain support and off-ramp fees as dated JSON. Floats, fee % of the sent amount (not chained legs), special cases in code, CoinGecko off-ramp price. | Reuse the data and the rules (depth ≥ amount, ±20 % sanity, signed premium, unavailable reasons). Do not copy the math. |
 
 Note (step 3): the planned `ramp_fees` table is three narrow tables (`onramp_fees`, `send_fees`, `offramp_fees`), one per leg, so that each column has one meaning and no column is empty for most rows.
+
+Note (step 5): `internal/engine/routes.go` follows section 4 with these details:
+- The off-ramp leg uses the formula in the `offramp_fees` comment: trade fee per trade (`trade_count`), extra taxes, one withdrawal fee per `withdrawal_max_each` (rounded up), stamp duty when the sold amount reaches `stamp_duty_from`. `min_withdrawal` is checked against the sold amount.
+- A route group is funding method + asset + off-ramp (ACH and card are different sender choices). The cheapest chain is the result; the others are `alternatives`.
+- A missing send rule uses the raw gas with `fee_model_unknown`, only on ETH-native chains (Ethereum, Base, Arbitrum); other chains have no USD price, so the route is excluded with `missing_leg_data`. A missing off-ramp fee row gives the flag `fee_unknown` (fees counted as 0).
+- `fees_checked_on` is a field (the oldest known date of the fee rows used). A fee row without a date adds the flag `fee_date_unknown` (Bitso MXN).
+- `PlaceAmongDirect` gives each route the rank it would have among the direct results; a route comes after a direct result with the same rate.
+
+Note (step 6): `routes` in the response is an object: `results`, `excluded`, `no_route_reason` (for example `no_offramp` for US-GT and US-DO), `notes`. Without `include_routes` the field is not sent. With `include_routes`, the API reads the corridor currencies itself, so routes come back even when no direct quote exists. Until the step 7 GRANT, `include_routes: true` on production gives a 500 (the `reminx_api` role cannot read the new tables); the default request does not change. So step 7 does the GRANT before the push.

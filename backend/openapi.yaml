@@ -164,6 +164,11 @@ paths:
         Quotes that cannot be compared are in `excluded`, with a reason. The reference rate must be
         within `reference_window_hours` of the quote. implied_cost is a benchmark estimate, not the
         provider fee. Quotes are indicative. Nothing is stored. No query parameters.
+
+        With `include_routes: true` (M4b), the response also has `routes`: estimated stablecoin routes
+        (Coinbase on-ramp → send on a chain → sale on a local exchange), with the same metrics, a
+        breakdown per leg with evidence (`table:id`), and `direct_rank` (the rank the route would have
+        among `results`). Routes are estimates, not executable prices.
       requestBody:
         required: true
         content:
@@ -378,6 +383,7 @@ components:
         pay_in: { type: array, maxItems: 10, items: { type: string }, description: "Pay-in categories, like bank_account. Empty: all." }
         pay_out: { type: array, maxItems: 10, items: { type: string }, description: "Pay-out categories, like bank_deposit. Empty: all." }
         include_stale: { type: boolean, default: false, description: "Rank stale quotes too (flag stale)." }
+        include_routes: { type: boolean, default: false, description: "Add estimated stablecoin routes (M4b) in `routes`." }
     CompareResponse:
       type: object
       required: [checked_at, corridor, amount, stale_after_hours, reference_window_hours, reference, results, excluded, notes]
@@ -398,6 +404,7 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Excluded" }
         notes: { type: array, items: { type: string } }
+        routes: { $ref: "#/components/schemas/Routes" }
     Reference:
       type: object
       required: [id, source, base, quote, rate, is_fallback, provider_timestamp, observed_at, run_id]
@@ -435,3 +442,87 @@ components:
         reason:
           type: string
           enum: [currency_mismatch, quality_not_ok, stale, sender_total_unknown, invalid_amount, no_reference_rate, reference_out_of_window]
+    Routes:
+      type: object
+      description: Only when include_routes is true.
+      required: [results, excluded, no_route_reason, notes]
+      properties:
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/Route" }
+        excluded:
+          type: array
+          items: { $ref: "#/components/schemas/RouteExcluded" }
+        no_route_reason:
+          type: [string, "null"]
+          enum: [no_offramp, invalid_amount, null]
+          description: "Set when no route can exist, for example no exchange for the currency."
+        notes: { type: array, items: { type: string } }
+    Route:
+      type: object
+      description: |
+        The cheapest chain for one funding method, asset and off-ramp. Other valid chains are in
+        `alternatives`. Math (percent values in the fee tables): Q1 = (B − B × fee%) / (price × (1 + spread%));
+        Q2 = Q1 − send fee (USD); sold = Q2 × best bid × (1 − trade%)^trades × (1 − extra%);
+        recipient = sold − withdrawal fees − stamp duty.
+      required: [rank, direct_rank, route_id, funding_method, asset, chain, offramp, sender_total, recipient_amount,
+        effective_rate, benchmark_recipient, implied_cost_pct, implied_cost, fees_checked_on, flags, legs, alternatives]
+      properties:
+        rank: { type: integer, minimum: 1 }
+        direct_rank: { type: integer, minimum: 1, description: "Rank among the direct results (after equal rates)." }
+        route_id: { type: string, description: "funding:asset:chain:offramp, like ach:usdc:base:bitso." }
+        funding_method: { type: string, enum: [ach, card] }
+        asset: { type: string, enum: [USDC, USDT] }
+        chain: { type: string }
+        offramp: { type: string, description: "Exchange provider slug." }
+        sender_total: { $ref: "#/components/schemas/Decimal" }
+        recipient_amount: { $ref: "#/components/schemas/Decimal" }
+        effective_rate: { $ref: "#/components/schemas/Decimal" }
+        benchmark_recipient: { $ref: "#/components/schemas/Decimal" }
+        implied_cost_pct: { $ref: "#/components/schemas/Decimal" }
+        implied_cost: { $ref: "#/components/schemas/Decimal" }
+        fees_checked_on: { type: [string, "null"], description: "Oldest known check date (YYYY-MM or YYYY-MM-DD) of the fees used." }
+        flags:
+          type: array
+          items:
+            type: string
+            enum: [estimated, top_of_book, depth_unknown, fee_unknown, fee_model_unknown, fee_date_unknown, parallel_market,
+              stale, negative_cost, outlier, reference_fallback]
+        legs:
+          type: array
+          items: { $ref: "#/components/schemas/RouteLeg" }
+        alternatives:
+          type: array
+          items:
+            type: object
+            required: [route_id, chain, recipient_amount, effective_rate]
+            properties:
+              route_id: { type: string }
+              chain: { type: string }
+              recipient_amount: { $ref: "#/components/schemas/Decimal" }
+              effective_rate: { $ref: "#/components/schemas/Decimal" }
+    RouteLeg:
+      type: object
+      required: [leg, venue, chain, in_amount, in_currency, out_amount, out_currency, fee, fee_currency, rate, evidence, checked_on]
+      properties:
+        leg: { type: string, enum: [onramp, transfer, offramp] }
+        venue: { type: string }
+        chain: { type: [string, "null"], description: "Transfer leg only." }
+        in_amount: { $ref: "#/components/schemas/Decimal" }
+        in_currency: { type: string }
+        out_amount: { $ref: "#/components/schemas/Decimal" }
+        out_currency: { type: string }
+        fee: { $ref: "#/components/schemas/Decimal" }
+        fee_currency: { type: string }
+        rate: { type: [string, "null"], description: "Off-ramp leg only: best bid (local currency per coin)." }
+        evidence: { type: array, items: { type: string }, description: "table:id of each row used, like exchange_bids:123." }
+        checked_on: { type: [string, "null"], description: "Check date of the static fee row." }
+    RouteExcluded:
+      type: object
+      required: [route_id, reason]
+      properties:
+        route_id: { type: string, description: "The chain is * when the exchange accepts the asset on no chain." }
+        reason:
+          type: string
+          enum: [chain_not_supported, missing_leg_data, stale_leg, insufficient_liquidity, below_minimum, no_reference_rate,
+            reference_out_of_window]

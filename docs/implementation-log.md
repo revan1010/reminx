@@ -579,4 +579,25 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - Check on both (read-only transaction): `onramp_fees` 4, `send_fees` 8, `offramp_fees` 10, `ramp_chains` 34, `schema_migrations` 5, 0 rows without a provider; the check now allows USDC, USDT, ETH. Bid rows not changed (dev 54, production 126).
 - `reminx_api` gets no access to the new tables yet (GRANT in step 7).
 
-**Next:** M4b step 4b: push commit `7091406` (redeploys the 5 ingestion services; the `fx` job then sends the ETH-BRL request every hour). Needs approval.
+## 2026-12-17 — M4b step 4b: push and first fx run with ETH-BRL (owner approved)
+
+- Secret scan of the log diff: clean. Commit `9490ea8` (log entry). Push `3de0b23..9490ea8` at 00:47 UTC (19:47 Eastern).
+- Deployments at 00:47 UTC: `ingest-fx`, `reminx` (network fees), `ingest-remittance-wise`, `ingest-remittance-wu` SUCCESS; `api` and `backup-reminx` SKIPPED (watch paths). There are 4 ingestion services (earlier text said 5).
+- First scheduled `fx` run with the new code: started 01:05:59 UTC (20:05:59 Eastern), 12 s, `EXITED`. Log: `mercado_bitcoin ETH-BRL: 1 stored, 0 rejected`; `run 75619a9c…: success | requests 19 | stored 29 | rejected 0 | errors 0`.
+
+## 2026-12-17 — M4b step 5: route engine (offline, owner approved)
+
+- `backend/internal/engine/routes.go`: `Routes(RouteInput)` and `PlaceAmongDirect`. Pure logic, exact `math/big`, no new dependency. Three legs per route (Coinbase on-ramp → send on a chain → off-ramp sale and withdrawal), then the M4a metrics. Exclusion reasons: `no_offramp`, `chain_not_supported`, `missing_leg_data`, `stale_leg`, `insufficient_liquidity`, `below_minimum`, `no_reference_rate`, `reference_out_of_window`, `invalid_amount`. Flags: `estimated` (always), `top_of_book`, `depth_unknown`, `fee_unknown`, `fee_model_unknown`, `fee_date_unknown`, `parallel_market` (ARS, INR, NGN), plus the M4a flags. Each leg lists its evidence (`table:id`). Details in `docs/m4b-plan.md` (note step 5).
+- `routes_test.go`: 9 tests. Golden values computed in Python `decimal` (60 digits) from the plan formulas, not with the engine. Cases: free chain wins with a gas chain under alternatives (MXN); card + flat send fee + 2 withdrawals (PHP); USDT on Ethereum with gas × ETH/USD × 1.33, negative cost and parallel market (INR); 2 trades + stamp duty + no depth (Quidax NGN); exclusions (depth, stale, no chain, Tron not supported, no gas price); include-stale flag; below minimum (Rp 100,000); unknown fee and fee model; no off-ramp (DOP), no or wrong reference, bad amount; ranking and direct rank. All prices synthetic.
+- Result: `go test ./...` **48 tests pass** (was 39). `go vet` and `gofmt` clean. No database, no live calls.
+
+## 2026-12-17 — M4b step 6: store queries and `include_routes` (offline, owner approved)
+
+- `backend/internal/store/routes.go`: `RouteData(corridor, since)`: corridor currencies; the static rows (`onramp_fees` and `send_fees` for Coinbase, `offramp_fees` for the currency, `ramp_chains`); the newest live stablecoin bid per exchange and asset; the newest live token-transfer cost per chain; the newest live ETH-BRL bid. Fixture rows and native transfers are ignored. Parameterized SQL only.
+- `backend/internal/httpapi/compare.go` + `routes.go`: new optional body field `include_routes` (default `false`). When `true`, the response gets `routes` (`results`, `excluded`, `no_route_reason`, `notes`); each route has the M4a metrics, `direct_rank`, `fees_checked_on`, flags, 3 legs with evidence, and `alternatives`. The USD→BRL reference for ETH/USD uses `LatestReference`. Without the field, the response is the same as before.
+- `backend/openapi.yaml` (`include_routes`, `Routes`, `Route`, `RouteLeg`, `RouteExcluded`) and `backend/README.md` (section "Stablecoin routes (M4b)").
+- Tests: `TestRouteData` (newest row wins, fixture and native rows ignored, Bitso MXN null date, Quidax per-asset rows, empty window, unknown corridor); `TestCompareRoutes` on a temporary database (no `routes` by default; 2 US-IN routes with golden values from Python, direct rank against a Wise quote, evidence IDs, flags; `no_offramp` for US-GT without quotes; bad field type 400; unknown corridor 404); `TestOpenAPIRouteFields` (spec in step with the JSON).
+- Result: `go test ./...` **51 tests pass** (was 48), 0 skipped. `go vet` and `gofmt` clean. No production access, no live calls.
+- Note: until the step 7 GRANT, `include_routes: true` on production returns 500 (no read access to the new tables). The GRANT goes before the push.
+
+**Next:** M4b step 7 (needs approval for each part): demo on production data through the tunnel (read-only), `GRANT SELECT` on 6 tables to `reminx_api`, commit, push (redeploys `api`), live check.
