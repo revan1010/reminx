@@ -11,6 +11,8 @@ import re
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
+import anthropic
+
 from .tools import ReminxClient, ToolError, run_tool
 
 # Destination names -> corridor. The 10 corridors in GET /v1/corridors (all from the US).
@@ -88,3 +90,26 @@ def plain_answer(reminx: ReminxClient, question: str, last: dict[str, Any] | Non
                      f"(range {_r(b['recipient_min'])} to {_r(b['recipient_max'])}), flags {', '.join(b['flags'])}")
     lines.append("Quotes are indicative, not guaranteed. Routes and bank results are estimates.")
     return "\n".join(lines)
+
+
+def claude_error_reason(e: Exception) -> str | None:
+    """A short reason for a Claude API error, or None when our own request is wrong (HTTP 400).
+
+    A 400 gets no fallback answer, so that a bug is not hidden. Other errors are not
+    Claude API errors and are raised again by the caller.
+    """
+    if isinstance(e, anthropic.BadRequestError):
+        return None
+    if isinstance(e, anthropic.AuthenticationError):
+        return "the Claude API refused the key (check ANTHROPIC_API_KEY)"
+    if isinstance(e, anthropic.PermissionDeniedError):
+        return "the key has no permission for this model"
+    if isinstance(e, anthropic.RateLimitError):
+        return "the Claude API is busy (rate limit) after 2 retries"
+    if isinstance(e, anthropic.APIStatusError):
+        return f"the Claude API had an error (HTTP {e.status_code}) after 2 retries"
+    if isinstance(e, anthropic.APITimeoutError):
+        return "the Claude API did not answer in time"
+    if isinstance(e, anthropic.APIConnectionError):
+        return "the Claude API is not reachable"
+    raise TypeError(f"not a Claude API error: {type(e).__name__}")

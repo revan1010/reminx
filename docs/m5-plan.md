@@ -1,6 +1,6 @@
 # M5 plan: Python agent
 
-Status: **approved by the owner on 2026-12-17** with the recommendations in section 9, except the model: **Haiku 5.5 (`claude-haiku-5-5`)** is the default (owner decision after a price check and a 4-question test, 2026-12-17; see the implementation log). The owner set `ANTHROPIC_API_KEY` in `agent/.env` (git-ignored) and sets a monthly spend limit; `brew install uv` with Python 3.12; questions and tool results go to Anthropic; `agent/` in the public repo. Bank estimates from M4c added the same day. Choices from the brainstorm: manual tool loop, local command-line agent first, the 5 design tools on the existing Go endpoints. The model and the API account are owner decisions (section 9).
+Status: **approved by the owner on 2026-12-17** with the recommendations in section 9, except the model: **Haiku 5.5 (`claude-haiku-5-5`)** is the default (owner decision after a price check and a 4-question test, 2026-12-17; see the implementation log). The owner set `ANTHROPIC_API_KEY` in `agent/.env` (git-ignored) and sets a monthly spend limit; `brew install uv` with Python 3.12; questions and tool results go to Anthropic; `agent/` in the public repo. Bank estimates from M4c added the same day. **Phase 2 (steps 5d–5e): revision in section 12, approved by the owner on 2026-12-17 with all recommendations in 12.9.** Choices from the brainstorm: manual tool loop, local command-line agent first, the 5 design tools on the existing Go endpoints. The model and the API account are owner decisions (section 9).
 
 ## 1. Goal
 
@@ -192,3 +192,119 @@ Access rules:
 | 5c | Eval set and runner | Eval report: pass rate per group, cost per run | Each paid eval run |
 | — | Commit and push of phase 1 (`agent/**` redeploys nothing yet) | Secret scan, commit message | Commit and push |
 | 5d–5e | Phase 2 plan revision, then service, Go `/v1/agent/chat`, deploy | Later | Plan revision, Railway service, deploy |
+
+## 12. Phase 2 plan revision (steps 5d–5e) — approved
+
+Written 2026-12-17 after phase 1. **Approved by the owner on 2026-12-17** (about 21:00 UTC, 16:00 Eastern) with all recommendations in 12.9: stateless text-only history, $0.50 daily cap, public with limits, shared token, Starlette + uvicorn, new Railway service after steps 5d-1 to 5e-1 pass.
+
+### 12.1 What phase 1 taught
+
+| Fact from phase 1 | Effect on phase 2 |
+|---|---|
+| One question: about $0.0011 and 7 s on Haiku 5.5, 2–3 model passes | A public endpoint is cheap per question, but anyone can call it. It needs a daily spend cap. |
+| Answers take up to 60 s (time limit) | The Go server has `WriteTimeout` 30 s. The chat handler must set its own longer deadline. |
+| The loop and the tools are stable (104 tests, eval 49/50) | Phase 2 keeps `tools.py`, `prompt.py` and the limits. It adds streaming and a server around the loop. |
+| Follow-up questions use the corridor and amount from the earlier answer | The conversation history must reach the model, but only the text is needed. |
+| Tool calls from the agent go through the Go per-IP rate limit (60 per minute) | On the private network all agent calls come from one address. They need their own rule (12.4). |
+
+### 12.2 Shape
+
+```text
+Browser / curl ──HTTPS──▶ Go api: POST /v1/agent/chat (SSE)
+                              │  checks body, own rate limit, token header
+                              ▼  private network (http://agent.railway.internal:8000)
+                          agent service (Python): POST /chat (SSE)
+                              │  daily spend cap, manual loop, limits
+                     ┌────────┴──────────────┐
+                     ▼                       ▼
+               Claude API          Go api tool endpoints
+                                (private network, token header)
+```
+
+- The agent service has **no public domain**. Only Go can reach it.
+- The Anthropic key is only in the agent service (Railway secret variable, set with `--stdin`).
+- The agent's tools never call `/v1/agent/chat` (no loop back).
+
+### 12.3 Conversation state: stateless, text only (recommended)
+
+The client sends the earlier questions and answers as plain text in each request. The server keeps nothing.
+
+```json
+{"messages": [
+  {"role": "user", "content": "Cheapest way to send $200 to the Philippines?"},
+  {"role": "assistant", "content": "…earlier answer text…"},
+  {"role": "user", "content": "And for cash pickup?"}
+]}
+```
+
+- Why: no memory store, nothing lost on a restart, no personal data kept on the server.
+- Limits: 20 user messages at most, 2,000 characters per user message, 64 KB per body. The last message must be from the user. Roles must alternate.
+- Earlier tool results and thinking are not sent back. The model calls a tool again when it needs fresh numbers (a small extra cost).
+- A client can write a false "assistant" message. This only changes its own chat. The system prompt and the tool rules stay the same.
+
+### 12.4 Agent service (step 5d)
+
+- New file `agent/reminx_agent/server.py`: **Starlette + uvicorn** (2 small new dependencies, pinned in `uv.lock`). Endpoints: `POST /chat` (SSE) and `GET /healthz`. Listens on `::` (the Railway private network uses IPv6).
+- `loop.py` change: each model pass uses the SDK stream, and the loop sends events to a callback. The CLI keeps the same output. The limits do not change.
+- SSE events:
+
+| Event | Data |
+|---|---|
+| `tool` | tool name and `start` or `done` (no arguments, no results) |
+| `text` | a piece of the answer text |
+| `done` | stop reason, passes, tool count, tokens, cost, seconds |
+| `fallback` | the plain answer without AI text, when the Claude API fails |
+| `error` | `code` and `message` (for example `budget_exhausted`, `limit_reached`) |
+
+- **Daily spend cap** in the agent service: it adds the real cost of each answer. Over the cap (recommended **$0.50 per UTC day**, about 450 questions), it answers `error: budget_exhausted` and calls no model. The count is in memory, so a restart sets it to 0. The monthly limit in the Claude Console is the hard backstop.
+- **Shared token** `AGENT_TOKEN` (random, Railway secret variable): Go sends it to the agent, and the agent refuses requests without it. The agent's tools send it to Go, and Go skips the per-IP limit for requests with the correct token. The agent's own limits (8 tool calls per question) still hold.
+- Stream stops (added in step 5d-1): a gap of more than 20 s between stream events ends the model pass (timeout → `fallback`), and each stream ends after 85 s (`error: timeout`). Without the gap limit the 60 s limit did not hold inside a stalled stream (seen once in a local test).
+- Logs: one line per answer with request id, stop reason, passes, tool names, tokens, cost and time. **No question text, no answer text, no IP address.**
+- `Dockerfile` in `agent/` (Python 3.12 slim, `uv sync --frozen --no-dev`, non-root user).
+
+### 12.5 Go endpoint (step 5d)
+
+- `POST /v1/agent/chat` in `backend/internal/httpapi/agent.go`. It checks the body (12.3), then sends it to `AGENT_URL` with the token and streams the agent's SSE back unchanged.
+- Own rate limit per client IP: **6 questions per minute** (setting `AGENT_RATE_LIMIT_PER_MINUTE`). The normal 60-per-minute limit still holds too.
+- The handler sets its own write deadline to 90 s (the server `WriteTimeout` of 30 s stays for all other routes). The log recorder must pass `Flush` through.
+- `AGENT_URL` empty → the endpoint answers 503 `agent_unavailable`. So the code can deploy before the agent service exists, and the owner can turn the chat off with one variable.
+- Update `backend/openapi.yaml` (the existing test then checks the route) and `backend/README.md`. Tests with a fake agent server (free).
+
+### 12.6 Railway (step 5e)
+
+| Item | Value |
+|---|---|
+| New service | `agent`, root `/agent`, watch path `/agent/**`, Dockerfile build, US East, 1 replica, restart On Failure, health `/healthz` |
+| Public domain | none |
+| Agent variables | `ANTHROPIC_API_KEY` (owner sets it with `--stdin`; I never see it), `AGENT_TOKEN`, `REMINX_API_URL=http://api.railway.internal:8080`, `AGENT_DAILY_BUDGET_USD=0.50`, `REMINX_AGENT_MODEL=claude-haiku-5-5`, `PORT=8000` (set it, so it matches `AGENT_URL`) |
+| `api` variables | `AGENT_URL=http://agent.railway.internal:8000`, `AGENT_TOKEN=${{agent.AGENT_TOKEN}}` (reference) |
+| Monthly cost (estimate) | Railway: about **$0.50–1.00** (a Python process at rest uses about 60–100 MB RAM and almost no CPU). Claude API: at most about **$15** if the daily cap is hit every day; real use is likely cents. Check in Workspace → Usage after one week. |
+
+Order: (1) push the Go change with `AGENT_URL` empty (redeploys `api`; chat answers 503), (2) create the `agent` service and set variables, (3) deploy the agent, (4) set `AGENT_URL` on `api`.
+
+### 12.7 Evals and checks
+
+- Local, free: unit tests for the server (fake Claude client, fake Go API), the Go handler tests, all old tests.
+- Local, paid (ask first, about $0.06): the full eval set (25 × 2) on the changed streaming loop. The pass rate must stay at about the phase 1 level (49/50, noise about ±14 points).
+- After deploy, paid (ask first, about $0.01): 5 live questions through the public `POST /v1/agent/chat` with `curl -N`. Check: answers stream, numbers match `POST /v1/compare`, no key or token in any log, the spend cap works (test with a cap of $0.001 on a local run).
+
+### 12.8 Steps (I show the evidence after each one, then ask)
+
+| Step | Work | Evidence | Needs approval for |
+|---|---|---|---|
+| 5d-1 | Streaming loop and `server.py`, tests, Dockerfile | `pytest` passes; local SSE chat with `curl -N` | 2 new Python dependencies; small paid local checks |
+| 5d-2 | Go `/v1/agent/chat`, OpenAPI, tests | `go test ./...` passes; local Go → local agent → public API chat | — |
+| 5d-3 | Local eval run on the streaming loop | Eval report | Paid eval run (about $0.06) |
+| 5e-1 | Commit and push (Go change, chat off) | Secret scan, commit message, `api` deploy SUCCESS, chat answers 503 | Commit and push (redeploys `api`) |
+| 5e-2 | New `agent` service, variables, deploy, set `AGENT_URL` | Deploy SUCCESS, 5 live questions | New Railway service (cost), service settings, variables, deploy |
+
+### 12.9 Questions for the owner
+
+| # | Question | My recommendation |
+|---|---|---|
+| 1 | Conversation state | **Stateless, text only** (12.3) |
+| 2 | Daily spend cap | **$0.50 per UTC day** in the agent service, plus the Console monthly limit |
+| 3 | Public access before M6 (no frontend yet) | **Public, with the limits** (6 questions per minute per IP, daily cap). Other choice: keep `AGENT_URL` empty until M6, so the chat is off. |
+| 4 | Shared token between Go and the agent | **Yes** (one secret, protects the agent if a public domain is added by mistake, and lets agent tool calls skip the per-IP limit) |
+| 5 | Python server | **Starlette + uvicorn** (small; FastAPI is bigger and not needed) |
+| 6 | New Railway service, about $0.50–1.00 per month | Yes, after steps 5d-1 to 5e-1 pass |

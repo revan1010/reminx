@@ -2,7 +2,7 @@
 
 A read-only Python agent that answers remittance questions with Reminx data. Plan: [`docs/m5-plan.md`](../docs/m5-plan.md).
 
-Status: **phase 1 done** (steps 5a–5c: tools, manual loop, limits, plain fallback answer, terminal chat, evals). First eval run: 49/50 (98 %) on Haiku 5.5.
+Status: **phase 1 done** (steps 5a–5c: tools, manual loop, limits, plain fallback answer, terminal chat, evals). First eval run: 49/50 (98 %) on Haiku 5.5. **Phase 2 step 5d-1 done** (agent service `server.py`, local only; not deployed).
 
 ## Setup
 
@@ -23,6 +23,21 @@ cd agent && uv run python -m reminx_agent.cli --ask "Cheapest way to send $200 t
 ```
 
 In the chat: `/new` starts again, `/quit` ends. Each answer ends with one line: model passes, tools, tokens, cost and time. With Haiku 5.5 one question costs about $0.001–0.002.
+
+## Agent service (phase 2, `server.py`)
+
+Only the Go API calls it, on the Railway private network (plan: `docs/m5-plan.md` section 12). Local run:
+
+```bash
+cd agent && AGENT_TOKEN=<random> PORT=8090 uv run python -m reminx_agent.server
+```
+
+- `POST /chat` with header `X-Agent-Token` and body `{"messages": [{"role": "user", "content": "..."}, ...]}`: earlier questions and answers as plain text, roles alternate, last one from the user, at most 20 user messages (2,000 characters each), 64 KB per body. The service keeps nothing.
+- The answer is a stream of server-sent events: `tool` (name, `start`/`done`/`error`), `text` (a piece of the answer), `done` (full answer text, stop reason, passes, tools, tokens, cost, seconds), `fallback` (plain answer when the Claude API fails), `error` (`budget_exhausted`, `busy`, `timeout`, `model_request_error`, `internal`). A `: ping` comment goes out every 15 s.
+- Errors before the stream: JSON `{"error": {"code", "message", "request_id"}}` with 400, 401, 413 or 415.
+- Daily spend cap (`AGENT_DAILY_BUDGET_USD`, default 0.50, per UTC day, in memory). At most 8 answers at the same time. A stream event gap over 20 s ends the model pass; each stream stops after 85 s.
+- The tools send `X-Agent-Token` to the Go API. One log line per request; no question text, no answer text, no IP address.
+- `GET /healthz` needs no token. `Dockerfile` in this folder (Python 3.12 slim, non-root).
 
 ## Limits
 
@@ -70,6 +85,9 @@ Rules:
 | `REMINX_HTTP_TIMEOUT_S` | `10` |
 | `REMINX_AGENT_MODEL` | `claude-haiku-5-5` (owner decision; `claude-sonnet-5-5` and `claude-opus-5-5` also work) |
 | `ANTHROPIC_API_KEY` | read from `agent/.env` when not set (git-ignored; never printed) |
+| `AGENT_TOKEN` | service only, required: shared secret with the Go API (never printed) |
+| `AGENT_DAILY_BUDGET_USD` | service only: `0.50` |
+| `HOST`, `PORT` | service only: `::` and `8000` |
 
 ## Evals (paid, owner approval per run)
 

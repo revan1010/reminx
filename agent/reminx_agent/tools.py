@@ -136,12 +136,17 @@ TOOLS: list[dict[str, Any]] = [
 class ReminxClient:
     """Read-only calls to the Reminx Go API. Errors become ToolError."""
 
-    def __init__(self, base_url: str, timeout_s: float = 10.0, transport: httpx.BaseTransport | None = None):
+    def __init__(self, base_url: str, timeout_s: float = 10.0, transport: httpx.BaseTransport | None = None,
+                 token: str = ""):
+        headers = {"User-Agent": "reminx-agent/0.1"}
+        if token:
+            # Shared secret with the Go API (private network). Go skips the per-IP limit for it.
+            headers["X-Agent-Token"] = token
         self._http = httpx.Client(
             base_url=base_url,
             timeout=timeout_s,
             transport=transport,
-            headers={"User-Agent": "reminx-agent/0.1"},
+            headers=headers,
             follow_redirects=False,
         )
 

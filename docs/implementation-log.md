@@ -799,3 +799,21 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - Limits of this eval: 25 cases × 2 reps give a noise floor of about ±14 points; code checks cannot judge tone or clarity; checks use word patterns, so new wording can need a check update (spot-check failures before trusting a drop).
 
 **Next:** M5 phase 1 is done (steps 5a–5c). Phase 2 (5d–5e: SSE service, Go `/v1/agent/chat`, Railway deploy) needs its own plan revision and owner approval (new Railway service = cost). Open items unchanged: backup check after 06:30 UTC on 2026-12-18 (`15 tables`, `backup done`); cost check about 2026-12-23; Coinbase and bank fee re-check before M6.
+
+## 2026-12-17 — M5 phase 2 plan approved; step 5d-1: agent service (local)
+
+- Phase 2 plan revision `docs/m5-plan.md` section 12, written at about 21:00 UTC (16:00 Eastern). **Owner approved all recommendations** (12.9): stateless text-only history, $0.50 daily spend cap, public with limits, shared token `AGENT_TOKEN`, Starlette + uvicorn, new Railway service after steps 5d-1 to 5e-1 pass.
+- New dependencies (owner approved): `starlette` 1.10.0, `uvicorn` 0.58.0 (+ `click` 8.5.1), pinned in `uv.lock`.
+- `loop.py`: optional `on_event` callback. With it, each model pass is streamed (SDK `messages.stream`), with `text` events and `tool` events (name and status only). Without it (CLI, evals) nothing changes. Stream read gap limit 20 s.
+- `tools.py`: `ReminxClient(token=...)` sends `X-Agent-Token`. `fallback.py`: `claude_error_reason` (shared by CLI and server). `config.py`: `AGENT_TOKEN` (not in `repr`), `AGENT_DAILY_BUDGET_USD`, `HOST`, `PORT`.
+- New `server.py`: `POST /chat` (SSE: `tool`, `text`, `done`, `fallback`, `error`; ping every 15 s; hard stop 85 s), `GET /healthz`; token check (constant-time), body checks (12.3), daily cap in memory, at most 8 answers at the same time, one log line per request without question text, answer text or IP address (uvicorn access log off). New `Dockerfile` and `.dockerignore` (no `.env`, tests, evals). No Docker on this Mac, so the image was not built locally; Railway builds it in step 5e-2.
+- Tests: `uv run pytest -q` → **134 passed** (30 new in `tests/test_server.py`: token, content type, size, 12 bad bodies, 20-message limit, event order, history as text, token to Go, cap and UTC day reset, Claude down → fallback with the corridor from an earlier question, 400 → error, busy, ping while the model is slow, hard stop, read gap timeout, no text in logs).
+- Local checks, 21:30–21:56 UTC (16:30–16:56 Eastern), Haiku 5.5, public Reminx API:
+  - First run: the stream hung for more than 2 minutes in one model pass (no bytes from the Claude API). A second test showed the same stall once (18 s or more without bytes in pass 3). Cause: inside a stream, the SDK read timeout was the full time left and started again with each chunk, so the 60 s limit did not hold. Fix: 20 s gap limit per stream read and an 85 s hard stop in the server (both tested).
+  - `$200 to the Philippines` via `curl -N`: 6 `tool` events, 112 `text` events, `done` after 7.8 s, 3 passes, $0.0013. Numbers and names match the tool results (best route Coins Pro 12,793.77 PHP, Wise 12,686.70 PHP); data times given.
+  - Cap $0.001: first question answered ($0.0018), second → `error: budget_exhausted`, no model call.
+  - Follow-up with history ("And if my family needs cash pickup?"): one `compare_routes` call with cash pickup, corridor and amount kept, 4 Western Union quotes; $0.0012, 7.2 s. (By mistake this question ran twice; the first answer was not read.)
+  - No token → 401. Log lines: no question or answer text.
+  - Total paid cost of all local checks and stall tests: about $0.011.
+
+**Next:** step 5d-2 (Go `POST /v1/agent/chat`, OpenAPI, tests; Go skips the per-IP limit for a correct `X-Agent-Token`), then 5d-3 (local eval run on the streaming loop, paid, ask). Nothing is committed yet. Open items unchanged: backup check after 06:30 UTC on 2026-12-18 (`15 tables`, `backup done`).

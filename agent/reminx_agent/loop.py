@@ -4,6 +4,11 @@
 2. stop_reason "tool_use": run the tools, send all results back in one message, go to 1.
 3. stop_reason "end_turn": the answer is ready.
 The full assistant content goes back into the history unchanged (thinking blocks included).
+
+With an on_event callback, each model pass is streamed, and the loop calls
+on_event("text", {"text": ...}) for each piece of text and on_event("tool", {"name": ..., "status": ...})
+before and after each tool call. Tool events carry no arguments and no results.
+The callback can be called from tool threads, so it must be thread-safe.
 """
 
 from __future__ import annotations
@@ -37,6 +42,10 @@ MAX_TOOL_CALLS = 8
 MAX_PARALLEL = 4
 MAX_TOKENS = 4000
 MAX_SECONDS = 60
+# Streaming only: the longest wait for the next stream event. The API sends events
+# (with pings) every few seconds; a longer gap means a stalled stream. Without this,
+# each new chunk starts the full read timeout again, so the 60 s limit would not hold.
+STREAM_GAP_SECONDS = 20
 
 
 @dataclass
@@ -78,7 +87,8 @@ class Answer:
 
 class Agent:
     def __init__(self, claude: anthropic.Anthropic, reminx: ReminxClient, model: str, effort: str = "medium",
-                 clock: Callable[[], float] = time.monotonic):
+                 clock: Callable[[], float] = time.monotonic,
+                 on_event: Callable[[str, dict[str, Any]], None] | None = None):
         if model not in PRICES:
             raise ValueError(f"unknown model {model}")
         self.claude = claude
@@ -88,6 +98,7 @@ class Agent:
         self.messages: list[dict[str, Any]] = []
         self.clock = clock
         self.last_compare: dict[str, Any] | None = None  # input of the last good compare_routes call
+        self.on_event = on_event
 
     def _create(self, timeout_s: float) -> Any:
         kwargs: dict[str, Any] = dict(
@@ -101,11 +112,24 @@ class Agent:
             output_config={"effort": self.effort},
             timeout=timeout_s,
         )
+        api = self.claude.messages
         if self.model in FALLBACK_MODELS:
-            return self.claude.beta.messages.create(betas=[FALLBACK_BETA], fallbacks="default", **kwargs)
-        return self.claude.messages.create(**kwargs)
+            api = self.claude.beta.messages
+            kwargs.update(betas=[FALLBACK_BETA], fallbacks="default")
+        if self.on_event is None:
+            return api.create(**kwargs)
+        kwargs["timeout"] = anthropic.Timeout(timeout_s, read=min(timeout_s, STREAM_GAP_SECONDS))
+        with api.stream(**kwargs) as stream:
+            for piece in stream.text_stream:
+                self.on_event("text", {"text": piece})
+            return stream.get_final_message()
+
+    def _emit(self, kind: str, data: dict[str, Any]) -> None:
+        if self.on_event is not None:
+            self.on_event(kind, data)
 
     def _run_one(self, block: Any) -> tuple[ToolCall, dict[str, Any]]:
+        self._emit("tool", {"name": block.name, "status": "start"})
         try:
             data = run_tool(self.reminx, block.name, block.input)
             result = json.dumps(data, separators=(",", ":"))
@@ -114,6 +138,7 @@ class Agent:
                 self.last_compare = dict(block.input)
         except ToolError as e:
             result, is_error = str(e), True
+        self._emit("tool", {"name": block.name, "status": "error" if is_error else "done"})
         return ToolCall(block.name, block.input, is_error, result), _result_block(block.id, result, is_error)
 
     def ask(self, question: str) -> Answer:

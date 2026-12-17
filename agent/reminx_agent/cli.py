@@ -15,7 +15,7 @@ import sys
 import anthropic
 
 from . import config
-from .fallback import plain_answer
+from .fallback import claude_error_reason, plain_answer
 from .loop import Agent, Answer, Usage
 from .tools import ReminxClient
 
@@ -35,23 +35,13 @@ def ask_once(agent: Agent, question: str) -> Answer | None:
     before = len(agent.messages)
     try:
         return agent.ask(question)
-    except anthropic.BadRequestError as e:
-        # Our request is wrong: a fallback answer would hide a bug.
-        print(f"The Claude API refused the request: {e.message}")
-        del agent.messages[before:]
-        return None
-    except anthropic.AuthenticationError:
-        reason = "the Claude API refused the key (check ANTHROPIC_API_KEY in agent/.env)"
-    except anthropic.PermissionDeniedError:
-        reason = "the key has no permission for this model"
-    except anthropic.RateLimitError:
-        reason = "the Claude API is busy (rate limit) after 2 retries"
-    except anthropic.APIStatusError as e:
-        reason = f"the Claude API had an error (HTTP {e.status_code}) after 2 retries"
-    except anthropic.APITimeoutError:
-        reason = "the Claude API did not answer in time"
-    except anthropic.APIConnectionError:
-        reason = "the Claude API is not reachable"
+    except anthropic.APIError as e:
+        reason = claude_error_reason(e)
+        if reason is None:
+            # Our request is wrong: a fallback answer would hide a bug.
+            print(f"The Claude API refused the request: {e.message}")
+            del agent.messages[before:]
+            return None
     # Remove the failed question from the history; earlier questions stay.
     del agent.messages[before:]
     print(f"[{reason}]")
