@@ -1,6 +1,6 @@
 # M5 plan: Python agent
 
-Status: **draft, waiting for owner approval** (2026-12-17; bank estimates from M4c added the same day). Choices from the brainstorm: manual tool loop, local command-line agent first, the 5 design tools on the existing Go endpoints. The model and the API account are owner decisions (section 9).
+Status: **approved by the owner on 2026-12-17** with all recommendations in section 9: Opus 5.5 (`claude-opus-5-5`); the owner signs in (`ant auth login` or `ANTHROPIC_API_KEY`) and sets a monthly spend limit; `brew install uv` with Python 3.12; questions and tool results go to Anthropic; `agent/` in the public repo. Bank estimates from M4c added the same day. Choices from the brainstorm: manual tool loop, local command-line agent first, the 5 design tools on the existing Go endpoints. The model and the API account are owner decisions (section 9).
 
 ## 1. Goal
 

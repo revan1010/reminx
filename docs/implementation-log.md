@@ -722,3 +722,17 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - M4c is done: bank estimates are live behind `include_banks` (default off).
 
 **Next:** open items: backup check after 06:30 UTC on 2026-12-18 (01:30 Eastern): the log must show `15 tables` and `backup done`; cost check about 2026-12-23; owner to re-check the Coinbase fees (dated 2026-06) and the bank fees (no date) before M6; tell the Money Map owner about the 2 stale `totalCostOn1000USD` values (MX Bank of America, Chase). M5 plan (`docs/m5-plan.md`, draft) needs owner approval; add a bank tool or a `compare_routes` option for banks.
+
+## 2026-12-17 — M5 plan approved; M5 step 5a-1: agent skeleton, tools, unit tests
+
+- Owner approved `docs/m5-plan.md` with all recommendations (section 9): Opus 5.5, owner signs in and sets a spend limit, `uv` + Python 3.12, data to Anthropic OK, `agent/` in the public repo.
+- `brew install uv` (uv 0.13.17), `uv python install 3.12`. New `agent/` (uv project, `httpx`, dev `pytest`; versions pinned in `uv.lock`).
+- `agent/reminx_agent/tools.py`: 5 strict tool schemas, input checks (refused before any HTTP call), `ReminxClient` (errors → `ToolError`), trim functions. `compare_routes` sends `include_routes` and `include_banks` (default true) and keeps the top 5 direct results, top 3 routes, top 3 bank estimates (typical, min, max), reference rate, excluded counts by reason and the engine notes. `get_quote_history`: last 1–168 h, up to 5 pages of 200 rows, first/last/lowest/highest per provider and method.
+- Tests: `uv run pytest -q` → 31 passed, offline (fake API). One test checks that every decimal in a trimmed result exists in the raw API data (the trim never makes a number).
+- Live check at 19:45 UTC (14:45 Eastern) on the public API, no model calls:
+  - `compare_routes` US-MX 500: raw 54,898 B → trimmed 7,186 B. Best direct Wise direct debit 0.89 %; best route ACH USDC Base → Bitso 0.72 %; best bank Citi 2.00 %.
+  - `compare_routes` US-IN 100: raw 34,774 B → trimmed 7,524 B. Best direct Wise 1.58 %; routes −6.3 % (flags `negative_cost`, `parallel_market`); best bank Wells Fargo ExpressSend 4.25 %.
+  - Other tools: corridors 835 B (10), data status 534 B (no stale job), latest quotes US-IN 8,311 B (17), history US-MX 500 24 h 10,428 B (792 rows, 33 series). `US-CA` → `HTTP 404 unknown_corridor`.
+  - Fix from this check: two Wise results had the same categories; the trim now keeps the method codes (`pay_in_method`, `pay_out_method`).
+
+**Next:** M5 step 5a-2 (manual loop and CLI) needs the owner's Claude Console sign-in (`ant auth login` or `ANTHROPIC_API_KEY`) and a monthly spend limit before the first paid model calls. Other open items unchanged: backup check after 06:30 UTC on 2026-12-18 (`15 tables`, `backup done`); cost check about 2026-12-23; Coinbase and bank fee re-check before M6.
