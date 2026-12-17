@@ -15,6 +15,7 @@ import sys
 import anthropic
 
 from . import config
+from .fallback import plain_answer
 from .loop import Agent, Answer, Usage
 from .tools import ReminxClient
 
@@ -30,23 +31,31 @@ def stats_line(ans: Answer, model: str) -> str:
 
 
 def ask_once(agent: Agent, question: str) -> Answer | None:
+    """Ask the agent. On a Claude API error, print a short reason and the plain fallback answer."""
     before = len(agent.messages)
     try:
         return agent.ask(question)
-    except anthropic.AuthenticationError:
-        print("The Claude API refused the key. Check ANTHROPIC_API_KEY in agent/.env.")
-    except anthropic.PermissionDeniedError:
-        print("The key has no permission for this model.")
-    except anthropic.RateLimitError:
-        print("The Claude API is busy (rate limit). Try again in a minute.")
     except anthropic.BadRequestError as e:
+        # Our request is wrong: a fallback answer would hide a bug.
         print(f"The Claude API refused the request: {e.message}")
+        del agent.messages[before:]
+        return None
+    except anthropic.AuthenticationError:
+        reason = "the Claude API refused the key (check ANTHROPIC_API_KEY in agent/.env)"
+    except anthropic.PermissionDeniedError:
+        reason = "the key has no permission for this model"
+    except anthropic.RateLimitError:
+        reason = "the Claude API is busy (rate limit) after 2 retries"
     except anthropic.APIStatusError as e:
-        print(f"The Claude API had an error (HTTP {e.status_code}). Try again later.")
+        reason = f"the Claude API had an error (HTTP {e.status_code}) after 2 retries"
+    except anthropic.APITimeoutError:
+        reason = "the Claude API did not answer in time"
     except anthropic.APIConnectionError:
-        print("The Claude API is not reachable. Check the network.")
+        reason = "the Claude API is not reachable"
     # Remove the failed question from the history; earlier questions stay.
     del agent.messages[before:]
+    print(f"[{reason}]")
+    print(plain_answer(agent.reminx, question, agent.last_compare))
     return None
 
 

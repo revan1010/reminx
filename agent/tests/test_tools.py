@@ -210,3 +210,19 @@ def test_timeout_and_network_errors():
         run_tool(FakeAPI(timeout).client(), "get_data_status", {})
     with pytest.raises(ToolError, match="not reachable"):
         run_tool(FakeAPI(down).client(), "get_data_status", {})
+
+
+def test_quote_amounts_match_the_ingestion_config():
+    from pathlib import Path
+    cfg = (Path(__file__).parents[2] / "ingestion" / "src" / "config.ts").read_text()
+    line = next(l for l in cfg.splitlines() if "export const AMOUNTS" in l)
+    assert tuple(re.findall(r"'([0-9]+)'", line)) == tools.QUOTE_AMOUNTS
+
+
+def test_empty_compare_for_an_amount_without_quotes_says_why():
+    raw = compare_response(n_results=0, with_routes=False, with_banks=False)
+    raw["excluded"] = []
+    raw["amount"] = "300"
+    assert "200, 500" in tools.trim_compare(raw)["no_direct_quotes_reason"]
+    raw["amount"] = "500.00"
+    assert "no_direct_quotes_reason" not in tools.trim_compare(raw)

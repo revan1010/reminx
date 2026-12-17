@@ -129,3 +129,69 @@ def test_history_keeps_earlier_questions():
     agent.ask("second")
     roles = [m["role"] for m in claude.requests[1]["messages"]]
     assert roles == ["user", "assistant", "user"]
+
+
+# ---- step 5b: limits ---------------------------------------------------------
+
+
+def test_parallel_limit_extra_calls_get_error_results():
+    blocks = [tool_use(f"t{i}", "get_data_status", {}) for i in range(loop.MAX_PARALLEL + 2)]
+    claude = FakeClaude([resp(blocks, "tool_use"), resp([text("ok")], "end_turn")])
+    fake = api()
+    ans = Agent(claude, fake.client(), "claude-haiku-5-5").ask("x")
+    results = claude.requests[1]["messages"][-1]["content"]
+    assert [b["tool_use_id"] for b in results] == [f"t{i}" for i in range(loop.MAX_PARALLEL + 2)]
+    assert [b.get("is_error", False) for b in results] == [False] * loop.MAX_PARALLEL + [True, True]
+    assert len(fake.requests) == loop.MAX_PARALLEL and len(ans.tool_calls) == loop.MAX_PARALLEL
+
+
+def test_tool_call_limit_stops_and_answers_every_call():
+    per_pass = loop.MAX_PARALLEL
+    passes = loop.MAX_TOOL_CALLS // per_pass + 1
+    claude = FakeClaude([resp([tool_use(f"p{p}t{i}", "get_data_status", {}) for i in range(per_pass)], "tool_use")
+                         for p in range(passes)])
+    agent = Agent(claude, api().client(), "claude-haiku-5-5")
+    ans = agent.ask("x")
+    assert ans.stop_reason == "limit_tool_calls" and len(ans.tool_calls) == loop.MAX_TOOL_CALLS
+    last = agent.messages[-1]
+    assert last["role"] == "user" and all(b["is_error"] for b in last["content"])
+
+
+def test_time_limit_stops_before_the_next_pass():
+    t = [0.0]
+
+    def clock():
+        return t[0]
+
+    class SlowClaude(FakeClaude):
+        def _create(self, **kw):
+            t[0] += 35  # each model pass takes 35 s
+            return super()._create(**kw)
+
+    claude = SlowClaude([resp([tool_use(f"t{i}", "get_data_status", {})], "tool_use") for i in range(3)])
+    ans = Agent(claude, api().client(), "claude-haiku-5-5", clock=clock).ask("x")
+    assert ans.stop_reason == "limit_time" and ans.passes == 2
+    assert "60 seconds" in ans.text
+    # The API call gets the time that is left as its timeout.
+    assert claude.requests[0]["timeout"] == 60 and claude.requests[1]["timeout"] == 25
+
+
+def test_question_after_a_limit_keeps_turns_in_order():
+    claude = FakeClaude([resp([tool_use(f"t{i}", "get_data_status", {})], "tool_use")
+                         for i in range(loop.MAX_PASSES)] + [resp([text("ok")], "end_turn")])
+    agent = Agent(claude, api().client(), "claude-haiku-5-5")
+    assert agent.ask("first").stop_reason == "limit_passes"
+    assert agent.ask("second").text == "ok"
+    roles = [m["role"] for m in claude.requests[-1]["messages"]]
+    assert all(a != b for a, b in zip(roles, roles[1:])), roles
+    assert claude.requests[-1]["messages"][-1]["content"][-1] == {"type": "text", "text": "second"}
+
+
+def test_last_compare_is_kept_for_the_fallback():
+    from .fakes import compare_response
+    fake = FakeAPI(lambda req: json_response(compare_response()))
+    claude = FakeClaude([resp([tool_use("a", "compare_routes", {"corridor": "US-MX", "amount": "500"})], "tool_use"),
+                         resp([text("ok")], "end_turn")])
+    agent = Agent(claude, fake.client(), "claude-haiku-5-5")
+    agent.ask("Mexico 500")
+    assert agent.last_compare == {"corridor": "US-MX", "amount": "500"}

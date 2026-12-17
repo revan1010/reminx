@@ -2,7 +2,7 @@
 
 A read-only Python agent that answers remittance questions with Reminx data. Plan: [`docs/m5-plan.md`](../docs/m5-plan.md).
 
-Status: **step 5a-2 done** (tools, manual loop, system prompt, terminal chat, model test). Next: step 5b (limits and error handling).
+Status: **step 5b done** (tools, manual loop, limits, plain fallback answer, terminal chat, model test). Next: step 5c (evals).
 
 ## Setup
 
@@ -23,6 +23,20 @@ cd agent && uv run python -m reminx_agent.cli --ask "Cheapest way to send $200 t
 ```
 
 In the chat: `/new` starts again, `/quit` ends. Each answer ends with one line: model passes, tools, tokens, cost and time. With Haiku 5.5 one question costs about $0.001–0.002.
+
+## Limits
+
+| Limit | Value | When hit |
+|---|---|---|
+| Model passes per question | 6 | stop, short message |
+| Tool calls per question | 8 | stop, short message |
+| Tool calls at the same time | 4 | extra calls get an error result |
+| Time per question | 60 s | stop, short message |
+| Output tokens per answer | 4,000 | answer marked as cut |
+| Tool HTTP timeout | 10 s | error result to the model |
+| Questions per chat | 20 | `/new` to start again |
+
+If the Claude API fails (after the SDK's 2 retries), the chat prints the reason and a plain answer from `compare_routes` without AI text.
 
 ## Tests (free, offline)
 

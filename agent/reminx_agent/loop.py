@@ -12,7 +12,7 @@ import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 import anthropic
 
@@ -36,6 +36,7 @@ MAX_PASSES = 6
 MAX_TOOL_CALLS = 8
 MAX_PARALLEL = 4
 MAX_TOKENS = 4000
+MAX_SECONDS = 60
 
 
 @dataclass
@@ -76,7 +77,8 @@ class Answer:
 
 
 class Agent:
-    def __init__(self, claude: anthropic.Anthropic, reminx: ReminxClient, model: str, effort: str = "medium"):
+    def __init__(self, claude: anthropic.Anthropic, reminx: ReminxClient, model: str, effort: str = "medium",
+                 clock: Callable[[], float] = time.monotonic):
         if model not in PRICES:
             raise ValueError(f"unknown model {model}")
         self.claude = claude
@@ -84,8 +86,10 @@ class Agent:
         self.model = model
         self.effort = effort
         self.messages: list[dict[str, Any]] = []
+        self.clock = clock
+        self.last_compare: dict[str, Any] | None = None  # input of the last good compare_routes call
 
-    def _create(self) -> Any:
+    def _create(self, timeout_s: float) -> Any:
         kwargs: dict[str, Any] = dict(
             model=self.model,
             max_tokens=MAX_TOKENS,
@@ -95,6 +99,7 @@ class Agent:
             cache_control={"type": "ephemeral"},
             thinking={"type": "adaptive"},
             output_config={"effort": self.effort},
+            timeout=timeout_s,
         )
         if self.model in FALLBACK_MODELS:
             return self.claude.beta.messages.create(betas=[FALLBACK_BETA], fallbacks="default", **kwargs)
@@ -102,25 +107,34 @@ class Agent:
 
     def _run_one(self, block: Any) -> tuple[ToolCall, dict[str, Any]]:
         try:
-            result = json.dumps(run_tool(self.reminx, block.name, block.input), separators=(",", ":"))
+            data = run_tool(self.reminx, block.name, block.input)
+            result = json.dumps(data, separators=(",", ":"))
             is_error = False
+            if block.name == "compare_routes":
+                self.last_compare = dict(block.input)
         except ToolError as e:
             result, is_error = str(e), True
-        call = ToolCall(block.name, block.input, is_error, result)
-        block_out: dict[str, Any] = {"type": "tool_result", "tool_use_id": block.id, "content": result}
-        if is_error:
-            block_out["is_error"] = True
-        return call, block_out
+        return ToolCall(block.name, block.input, is_error, result), _result_block(block.id, result, is_error)
 
     def ask(self, question: str) -> Answer:
-        start = time.monotonic()
-        self.messages.append({"role": "user", "content": question})
+        start = self.clock()
+        deadline = start + MAX_SECONDS
+        # After a stop on a limit, the history ends with tool results (a user turn).
+        # Add the new question to that turn, so that user and assistant turns stay in order.
+        if self.messages and self.messages[-1]["role"] == "user":
+            self.messages[-1]["content"].append({"type": "text", "text": question})
+        else:
+            self.messages.append({"role": "user", "content": [{"type": "text", "text": question}]})
         ans = Answer(text="", stop_reason="")
         while True:
             if ans.passes >= MAX_PASSES:
                 ans.stop_reason = "limit_passes"
                 break
-            resp = self._create()
+            remaining = deadline - self.clock()
+            if remaining <= 0:
+                ans.stop_reason = "limit_time"
+                break
+            resp = self._create(timeout_s=remaining)
             ans.passes += 1
             ans.usage.add(resp.usage)
             ans.served_by.add(resp.model)
@@ -138,19 +152,32 @@ class Agent:
                 ans.stop_reason = "limit_tool_calls"
                 # Every tool_use needs a result; send errors so the history stays valid.
                 self.messages.append({"role": "user", "content": [
-                    {"type": "tool_result", "tool_use_id": b.id, "is_error": True,
-                     "content": "Tool call limit reached for this question."} for b in blocks]})
+                    _result_block(b.id, "Tool call limit reached for this question.", True) for b in blocks]})
                 break
+            run, extra = blocks[:MAX_PARALLEL], blocks[MAX_PARALLEL:]
             with ThreadPoolExecutor(max_workers=MAX_PARALLEL) as pool:
-                done = list(pool.map(self._run_one, blocks))
+                done = list(pool.map(self._run_one, run))
             ans.tool_calls.extend(c for c, _ in done)
-            self.messages.append({"role": "user", "content": [b for _, b in done]})
+            results = [b for _, b in done]
+            results += [_result_block(b.id, f"Not run: at most {MAX_PARALLEL} tool calls at the same time. "
+                                            "Ask for it again in the next step if it is still needed.", True)
+                        for b in extra]
+            self.messages.append({"role": "user", "content": results})
 
         if ans.stop_reason == "refusal":
             ans.text = "I cannot help with that question."
         elif ans.stop_reason == "max_tokens":
             ans.text += "\n\n[The answer was cut: output token limit.]"
+        elif ans.stop_reason == "limit_time":
+            ans.text = f"The question took more than {MAX_SECONDS} seconds. Please try again or ask a smaller question."
         elif ans.stop_reason.startswith("limit_"):
             ans.text = "The question needed too many steps. Please ask a smaller question."
-        ans.seconds = time.monotonic() - start
+        ans.seconds = self.clock() - start
         return ans
+
+
+def _result_block(tool_use_id: str, content: str, is_error: bool) -> dict[str, Any]:
+    block: dict[str, Any] = {"type": "tool_result", "tool_use_id": tool_use_id, "content": content}
+    if is_error:
+        block["is_error"] = True
+    return block

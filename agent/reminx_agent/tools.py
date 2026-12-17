@@ -25,6 +25,10 @@ HISTORY_PAGE_LIMIT = 200
 HISTORY_MAX_PAGES = 5
 MAX_HISTORY_GROUPS = 15
 
+# Send amounts (USD) that the ingestion jobs collect quotes for (ingestion/src/config.ts AMOUNTS).
+# A test keeps this list the same as the ingestion config.
+QUOTE_AMOUNTS = ("1", "10", "50", "100", "200", "500", "1000", "5000", "10000")
+
 _CORRIDOR = re.compile(r"^[A-Za-z]{2}-[A-Za-z]{2}$")
 _AMOUNT = re.compile(r"^[0-9]{1,12}(\.[0-9]{1,8})?$")
 _SLUG = re.compile(r"^[a-z0-9_]{1,40}$")
@@ -39,7 +43,11 @@ class ToolError(Exception):
 # --------------------------------------------------------------------------
 
 _CORRIDOR_PROP = {"type": "string", "description": "Corridor code, like US-MX. See list_supported_corridors."}
-_AMOUNT_PROP = {"type": "string", "description": "Send amount in USD as a decimal string, like \"500\"."}
+_AMOUNT_PROP = {
+    "type": "string",
+    "description": "Send amount in USD as a decimal string, like \"500\". Direct provider quotes exist only for "
+                   + ", ".join(QUOTE_AMOUNTS) + " USD.",
+}
 _PROVIDER_PROP = {"type": "string", "description": "Provider slug, like wise or western_union."}
 
 TOOLS: list[dict[str, Any]] = [
@@ -402,6 +410,10 @@ def trim_compare(raw: dict[str, Any]) -> dict[str, Any]:
         "excluded_by_reason": _reason_counts(raw["excluded"]),
         "notes": raw["notes"],
     }
+    if not raw["results"] and not raw["excluded"] and not _is_quote_amount(raw["amount"]):
+        out["no_direct_quotes_reason"] = (
+            f"Reminx collects direct quotes only for these send amounts (USD): {', '.join(QUOTE_AMOUNTS)}. "
+            "Ask the user to pick one of them.")
     routes = raw.get("routes")
     if routes is not None:
         out["routes"] = {
@@ -421,6 +433,13 @@ def trim_compare(raw: dict[str, Any]) -> dict[str, Any]:
             "notes": banks["notes"],
         }
     return out
+
+
+def _is_quote_amount(amount: str) -> bool:
+    try:
+        return Decimal(str(amount)) in {Decimal(a) for a in QUOTE_AMOUNTS}
+    except ArithmeticError:
+        return False
 
 
 def _point(q: dict[str, Any]) -> dict[str, Any]:
