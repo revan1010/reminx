@@ -17,6 +17,7 @@ import hmac
 import json
 import logging
 import re
+import socket
 import sys
 import threading
 import time
@@ -265,6 +266,23 @@ def create_app(*, token: str, model: str, budget: DailyBudget, claude: Any, remi
     return Starlette(routes=[Route("/chat", chat, methods=["POST"]), Route("/healthz", healthz, methods=["GET"])])
 
 
+def listen_socket(host: str, port: int) -> socket.socket:
+    """A listening socket. For "::" it takes IPv6 and IPv4 (dual stack), like Go's ":port".
+
+    The Railway private network and its health check use IPv6. asyncio sets IPV6_V6ONLY
+    on its own sockets, so we make the socket ourselves and give it to uvicorn.
+    """
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    sock = socket.socket(family, socket.SOCK_STREAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    if family == socket.AF_INET6:
+        sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+    sock.bind((host, port))
+    sock.listen(128)
+    sock.set_inheritable(True)
+    return sock
+
+
 def main() -> int:
     import uvicorn
 
@@ -276,10 +294,13 @@ def main() -> int:
     app = create_app(token=cfg.agent_token, model=cfg.model, budget=DailyBudget(cfg.daily_budget_usd),
                      claude=anthropic.Anthropic(),
                      reminx=ReminxClient(cfg.api_url, cfg.http_timeout_s, token=cfg.agent_token))
+    sock = listen_socket(cfg.host, cfg.port)
     log.info(json.dumps({"event": "start", "model": cfg.model, "daily_budget_usd": cfg.daily_budget_usd,
-                         "port": cfg.port}))
+                         "listen": f"[{cfg.host}]:{cfg.port}" if ":" in cfg.host else f"{cfg.host}:{cfg.port}"}))
     # access_log off: the access log has client addresses. Our own line per request has none.
-    uvicorn.run(app, host=cfg.host, port=cfg.port, access_log=False, log_level="warning")
+    # log_level info shows uvicorn's start and stop lines (no client addresses).
+    server = uvicorn.Server(uvicorn.Config(app, access_log=False, log_level="info"))
+    server.run(sockets=[sock])
     return 0
 
 

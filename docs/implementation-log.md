@@ -842,3 +842,27 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - Possible later fix (not done): a prompt rule "copy amounts exactly; never round to a range", and an eval check for the "N of M shown" count against the table.
 
 **Next:** 5e-1: commit and push (`backend/**` → redeploys `api` with the chat off, `AGENT_URL` empty; ask first). Then 5e-2: new Railway service `agent` (cost, settings, variables: ask).
+
+## 2026-12-17 — M5 step 5e-1: push with the chat off (owner approved)
+
+- Commit `b416d70` pushed at 22:12:35 UTC (17:12:35 Eastern). `api` deployment `8f0d3295` SUCCESS at about 22:13 UTC; the 5 other services SKIPPED.
+- Start log: `agent_chat_on=false agent_token_set=false agent_rate_limit_per_minute=6`, `client_ip_header="X-Real-IP"`.
+- Live check at 22:13 UTC: `/readyz` ready; `POST /v1/compare` US-IN 100 with routes and banks → 17 results, 4 routes, 5 banks, best Wise 1.56 % (no change); `POST /v1/agent/chat` → 503 `agent_unavailable` (also for a bad body: the off check comes first); `GET /v1/agent/chat` → 405.
+
+**Next:** 5e-2: new Railway service `agent` (about $0.50–1.00 per month), its settings and variables (owner sets `ANTHROPIC_API_KEY` with `--stdin`), deploy, then `AGENT_URL` and `AGENT_TOKEN` on `api`. Each needs owner approval.
+
+## 2026-12-17 — M5 step 5e-2, part 1: Railway service `agent` created (owner approved)
+
+- About 22:20 UTC (17:20 Eastern): `railway add --service agent` (empty service, no source, so no deploy). `railway add` also linked this folder to the new service; `railway unlink --service` removed that link (folder linked to the project only again).
+- Settings (`serviceInstanceUpdate`): root `/agent`, watch path `/agent/**`, health check `/healthz` (60 s), restart On Failure × 5, US East (`us-east4-eqdc4a`) × 1, no sleep. Build: the `Dockerfile` in `/agent` (as for `api`). No public domain, no custom domain.
+- Variables (set with `--skip-deploys`): `AGENT_TOKEN` (random, 48 characters, sent with `--stdin`, never shown), `REMINX_API_URL=http://api.railway.internal:8080`, `AGENT_DAILY_BUDGET_USD=0.50`, `REMINX_AGENT_MODEL=claude-haiku-5-5`, `PORT=8000`. `api` not changed.
+- Check: settings read back as set; `railway deployment list --service agent` → no deployments. The region setting can be read back only from the first deployment manifest.
+
+**Next:** the owner sets `ANTHROPIC_API_KEY` on `agent` with `--stdin`. Then (ask first) connect the repo to `agent` and deploy; then (ask first) set `AGENT_TOKEN=${{agent.AGENT_TOKEN}}` and `AGENT_URL=http://agent.railway.internal:8000` on `api` (redeploys `api`, chat on).
+
+## 2026-12-17 — M5 step 5e-2, part 2: first agent deploys failed the health check
+
+- Owner set `ANTHROPIC_API_KEY` on `agent` with `--stdin` (checked by shape only: set, 106 characters, Anthropic key form, no whitespace).
+- 22:22:47 UTC (17:22:47 Eastern): `railway service source connect --repo revan1010/reminx --branch main --service agent`. Deployment `27353b5d`: image built (`agent/Dockerfile`), app logged `event="start"`, but the health check on the private IPv6 address got `connection refused` on port 8000 for 60 s → FAILED. No answer was served; no model calls.
+- Test 1: variable `HOST=::` on `agent` (in case the platform sets its own `HOST`) → deployment `009e1a32` FAILED the same way at 22:26 UTC. `HOST=::` stays (same as the default).
+- Fix (needs a commit): `server.py` makes its own dual-stack socket (IPv6 with `IPV6_V6ONLY=0`, so IPv4 too, like Go's `:port`) and gives it to uvicorn; uvicorn start lines now show (`log_level` info; access log still off). Test: `uv run pytest -q` → 135 passed (new: dual-stack socket accepts `::1` and `127.0.0.1`); local run: `/healthz` answers on IPv6 and IPv4. The cause is not proven: the old code also worked on the Mac.

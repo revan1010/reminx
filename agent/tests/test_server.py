@@ -313,3 +313,19 @@ def test_stream_read_gap_timeout():
     chat(client, Q)
     t = claude.requests[0]["timeout"]
     assert t.read == 20 and t.connect > 20
+
+
+def test_listen_socket_dual_stack():
+    import socket as so
+
+    sock = server.listen_socket("::", 0)
+    try:
+        port = sock.getsockname()[1]
+        assert sock.getsockopt(so.IPPROTO_IPV6, so.IPV6_V6ONLY) == 0
+        for host, fam in (("::1", so.AF_INET6), ("127.0.0.1", so.AF_INET)):
+            c = so.socket(fam, so.SOCK_STREAM)
+            c.settimeout(2)
+            c.connect((host, port))  # the listen backlog accepts it
+            c.close()
+    finally:
+        sock.close()
