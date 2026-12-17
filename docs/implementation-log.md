@@ -659,4 +659,30 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - Money Map finding: the formula cost at $1,000 equals Money Map's stored `totalCostOn1000USD` for 38 of 40 entries. Not equal: `bank_of_america_wire_mx` (formula 50, stored 30) and `chase_wire_mx` (formula 65, stored 45); both differ by the $20 receive fee. The dashboard computes with the formula, so Reminx uses the formula.
 - Not done: apply 0006 (step 2, needs approval).
 
+## 2026-12-17 — M4c step 2: migration 0006 applied to reminx_dev and reminx (owner approved)
+
+- One tunnel use (owner approved), 18:58 to about 19:07 UTC (13:58 to 14:07 Eastern); stopped by process ID, password file deleted.
+- Before (read-only, both databases): 5 migrations (last `0005_routes.sql`), no bank tables, 10 corridors, route tables 4/8/10/34. Bids: dev 54, prod 468. (A first read-only query used a wrong column name, `filename`; the column is `version`.)
+- `migrate` on `reminx_dev` at 18:59 UTC and on `reminx` at 19:05:47 UTC: "applied: 0006_bank_fees.sql, already applied: 5", exit 0. Applied during the cron window: 0006 only adds new tables, which no job writes.
+- After (read-only, both databases): 6 migrations; `bank_fees` 40 (US-AR 4, BR 3, DO 5, GT 3, ID 4, IN 5, MX 5, NG 4, PH 5, TR 2); tiers 10; 4 USD payouts; 0 orphan tiers; flat fee xor tiers 40 of 40; route tables unchanged; prod bids 468 (unchanged).
+- Hourly runs in that hour: Wise and WU success; fx 19:06 UTC success (stored 29); network fees started late at 19:08:52 UTC (Railway delay), success (stored 8).
+- Not done: `GRANT SELECT` on the 2 tables to `reminx_api` (step 5), engine (step 3).
+
+## 2026-12-17 — M4c step 3: bank engine
+
+- `backend/internal/engine/banks.go`: `Banks(input)` applies the Money Map method (docs/m4c-plan.md §2) with exact rationals: send fee flat or by tier (sorted; above the last tier the last tier applies), receive, SWIFT, spread = A × spread %; cost and recipient for min, typical and max; M4a metrics on the typical value. Exclusions in Money Map order: `usd_payout`, `above_maximum`, `below_minimum`, `fees_exceed_amount`; a bad row → `missing_leg_data`. No-bank reasons: `invalid_amount`, `no_banks`, `no_reference_rate`, `reference_out_of_window` (unless `include_stale`). Flags: `estimated`, `spread_estimated`, `fee_date_unknown`, plus `stale`, `outlier`, `reference_fallback`. Evidence: `bank_fees:id`, `bank_send_fee_tiers:id`, `fx_reference_rates:id`.
+- `PlaceBanksAmongDirect` sets `direct_rank`; `PlaceAmongDirect` (routes) now uses the same helpers.
+- `banks_test.go`: 7 tests. Golden values from a Python decimal script (scratchpad `golden/banks.py`), not from this package. Real Money Map rows for MX (4 banks), IN (SWIFT), NG, DO; synthetic reference rates. Example at $1,000 to MX (F 17.25): Wells Fargo ExpressSend 1.62 %, Citi 2.00 %, Bank of America 5.00 %, Chase 6.50 %.
+- `go test`: 58 pass (51 before), 0 skipped. `go vet` and `gofmt` clean.
+
+## 2026-12-17 — M4c step 4: store, include_banks, OpenAPI
+
+- `store.BankData(ctx, corridor)`: corridor currencies and the `bank_fees` rows with their `bank_send_fee_tiers` (sorted by max amount). Test `TestBankData` on the real migrations: MX 5 rows, Chase tiers, ExpressSend limits, BoA India SWIFT, US-DO 4 USD payouts, unknown corridor.
+- `POST /v1/compare`: new field `include_banks` (default false); response field `banks` {results, excluded, no_bank_reason, notes} only when asked. Banks read the corridor currencies themselves, so they work without quotes. Default responses unchanged.
+- `httpapi/banks.go` formats the engine output: range fields `min`/`typical`/`max`, breakdown lines with `pct` for the spread, evidence, `direct_rank`.
+- `TestCompareBanks` (US-IN, $100, reference 90; golden values from Python on the real Money Map rows): order ExpressSend 4.25 %, Citi 12.80 %, Chase 16.00 %, Wells Fargo wire 17.30 %, BoA 26.00 % (`outlier`); all `direct_rank` 2 behind Wise; $10 → ExpressSend `below_minimum`, BoA `fees_exceed_amount`; US-DO without a DOP rate → `no_reference_rate`. `TestOpenAPIBankFields` checks the schemas against the JSON.
+- `openapi.yaml`: `include_banks`, schemas Banks, Bank, BankFeeLine, FeeRange, BankExcluded (YAML valid). `backend/README.md`: section "Bank fee schedules (M4c)".
+- `go test`: 61 pass, 0 skipped; vet and gofmt clean; secret scan clean.
+- Not done: production demo, `GRANT SELECT` on the 2 tables, backup `TABLES` (step 5); push (step 6).
+
 **Next:** open items: check the 2026-12-18 backup log (`13 tables`); cost check about 2026-12-23; owner to re-check the Coinbase fees (dated 2026-06) before M6. M5 (Python agent) brainstorm started; M5 plan and M6 (frontend) need owner approval.

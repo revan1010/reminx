@@ -169,6 +169,11 @@ paths:
         (Coinbase on-ramp → send on a chain → sale on a local exchange), with the same metrics, a
         breakdown per leg with evidence (`table:id`), and `direct_rank` (the rank the route would have
         among `results`). Routes are estimates, not executable prices.
+
+        With `include_banks: true` (M4c), the response also has `banks`: estimated bank transfer costs
+        from published fee schedules (Bank of America, Chase, Wells Fargo, Citi) with an estimated FX
+        spread on the reference rate, with the same metrics, a min/typical/max range, a fee breakdown,
+        evidence and `direct_rank`. Bank results are estimates, not quotes from the bank.
       requestBody:
         required: true
         content:
@@ -384,6 +389,7 @@ components:
         pay_out: { type: array, maxItems: 10, items: { type: string }, description: "Pay-out categories, like bank_deposit. Empty: all." }
         include_stale: { type: boolean, default: false, description: "Rank stale quotes too (flag stale)." }
         include_routes: { type: boolean, default: false, description: "Add estimated stablecoin routes (M4b) in `routes`." }
+        include_banks: { type: boolean, default: false, description: "Add estimated bank transfer costs (M4c) in `banks`." }
     CompareResponse:
       type: object
       required: [checked_at, corridor, amount, stale_after_hours, reference_window_hours, reference, results, excluded, notes]
@@ -405,6 +411,7 @@ components:
           items: { $ref: "#/components/schemas/Excluded" }
         notes: { type: array, items: { type: string } }
         routes: { $ref: "#/components/schemas/Routes" }
+        banks: { $ref: "#/components/schemas/Banks" }
     Reference:
       type: object
       required: [id, source, base, quote, rate, is_fallback, provider_timestamp, observed_at, run_id]
@@ -526,3 +533,85 @@ components:
           type: string
           enum: [chain_not_supported, missing_leg_data, stale_leg, insufficient_liquidity, below_minimum, no_reference_rate,
             reference_out_of_window]
+    Banks:
+      type: object
+      description: Only when include_banks is true.
+      required: [results, excluded, no_bank_reason, notes]
+      properties:
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/Bank" }
+        excluded:
+          type: array
+          items: { $ref: "#/components/schemas/BankExcluded" }
+        no_bank_reason:
+          type: [string, "null"]
+          enum: [invalid_amount, no_banks, no_reference_rate, reference_out_of_window, null]
+          description: "Set when no bank estimate can exist, for example no reference rate."
+        notes: { type: array, items: { type: string } }
+    Bank:
+      type: object
+      description: |
+        One bank product for the corridor (Money Map method). For amount A (USD) and each of min, typical
+        and max: cost = send fee (flat, or by amount tier) + receive fee + SWIFT fee + A × spread% / 100;
+        recipient = (A − cost) × reference rate. recipient_min uses the max cost; recipient_max the min cost.
+        Ranked by effective_rate on the typical value.
+      required: [rank, direct_rank, bank_id, bank, product, name, sender_total, recipient_amount, recipient_min,
+        recipient_max, effective_rate, benchmark_recipient, implied_cost_pct, implied_cost, total_cost, breakdown,
+        speed, fx_note, source, fees_checked_on, flags, evidence]
+      properties:
+        rank: { type: integer, minimum: 1 }
+        direct_rank: { type: integer, minimum: 1, description: "Rank among the direct results (after equal rates)." }
+        bank_id: { type: string, description: "Money Map id, like chase_wire_mx." }
+        bank: { type: string, enum: [bank_of_america, chase, wells_fargo, citi] }
+        product: { type: string, enum: [wire, expresssend, standard] }
+        name: { type: string }
+        sender_total: { type: string, description: "A, in USD." }
+        recipient_amount: { type: string, description: "Typical, in the destination currency." }
+        recipient_min: { type: string }
+        recipient_max: { type: string }
+        effective_rate: { type: string }
+        benchmark_recipient: { type: string }
+        implied_cost_pct: { type: string }
+        implied_cost: { type: string, description: "In USD." }
+        total_cost: { $ref: "#/components/schemas/FeeRange" }
+        breakdown:
+          type: array
+          items: { $ref: "#/components/schemas/BankFeeLine" }
+        speed: { type: [string, "null"] }
+        fx_note: { type: [string, "null"], description: "Where and how the bank converts (Money Map text)." }
+        source: { type: string, description: "The bank fee pages and spread sources." }
+        fees_checked_on: { type: [string, "null"], description: "YYYY-MM or YYYY-MM-DD; null when unknown." }
+        flags:
+          type: array
+          items:
+            type: string
+            enum: [estimated, spread_estimated, fee_date_unknown, stale, negative_cost, outlier, reference_fallback]
+        evidence: { type: array, items: { type: string }, description: "table:id, like bank_fees:12." }
+    BankFeeLine:
+      type: object
+      required: [kind, cost, pct]
+      properties:
+        kind: { type: string, enum: [send, receive, swift, fx_spread] }
+        cost: { $ref: "#/components/schemas/FeeRange" }
+        pct:
+          oneOf:
+            - { $ref: "#/components/schemas/FeeRange" }
+            - { type: "null" }
+          description: "fx_spread only: the spread in percent."
+    FeeRange:
+      type: object
+      description: "Min, typical and max, as decimal strings (USD unless stated)."
+      required: [min, typical, max]
+      properties:
+        min: { type: string }
+        typical: { type: string }
+        max: { type: string }
+    BankExcluded:
+      type: object
+      required: [bank_id, reason]
+      properties:
+        bank_id: { type: string }
+        reason:
+          type: string
+          enum: [usd_payout, above_maximum, below_minimum, fees_exceed_amount, missing_leg_data]

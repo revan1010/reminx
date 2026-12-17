@@ -42,6 +42,7 @@ type compareRequest struct {
 	PayOut        []string `json:"pay_out"`
 	IncludeStale  bool     `json:"include_stale"`
 	IncludeRoutes bool     `json:"include_routes"`
+	IncludeBanks  bool     `json:"include_banks"`
 }
 
 type referenceJSON struct {
@@ -85,6 +86,7 @@ type compareResponse struct {
 	Excluded             []excludedJSON      `json:"excluded"`
 	Notes                []string            `json:"notes"`
 	Routes               *routesJSON         `json:"routes,omitempty"` // only with include_routes
+	Banks                *banksJSON          `json:"banks,omitempty"`  // only with include_banks
 }
 
 // compare serves POST /v1/compare: ranked, comparable quotes for one corridor and amount.
@@ -126,8 +128,9 @@ func (a *api) compare(w http.ResponseWriter, r *http.Request) {
 		Results: []compareResultJSON{}, Excluded: []excludedJSON{}, Notes: compareNotes,
 	}
 
-	// Routes need the corridor currencies even when there is no quote.
+	// Routes and banks need the corridor currencies even when there is no quote.
 	var routeData *store.RouteData
+	var bankData *store.BankData
 	var base, quote string
 	if req.IncludeRoutes {
 		routeData, err = a.db.RouteData(ctx, req.Corridor, now.Add(-latestWindow))
@@ -136,7 +139,16 @@ func (a *api) compare(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		base, quote = routeData.SourceCurrency, routeData.DestinationCurrency
-	} else if len(rows) > 0 {
+	}
+	if req.IncludeBanks {
+		bankData, err = a.db.BankData(ctx, req.Corridor)
+		if err != nil {
+			a.dbError(w, r, err)
+			return
+		}
+		base, quote = bankData.SourceCurrency, bankData.DestinationCurrency
+	}
+	if base == "" && len(rows) > 0 {
 		// All quotes of one corridor have the same currencies.
 		base, quote = rows[0].SendCurrency, rows[0].ReceiveCurrency
 	}
@@ -194,6 +206,9 @@ func (a *api) compare(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		resp.Routes = buildRoutes(req, now, routeData, in.Reference, brl, out.Results)
+	}
+	if bankData != nil {
+		resp.Banks = buildBanks(req, now, bankData, in.Reference, out.Results)
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

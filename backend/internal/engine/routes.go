@@ -290,24 +290,11 @@ func Routes(in RouteInput) RouteOutput {
 // PlaceAmongDirect sets DirectRank: the rank each route would have among
 // the ranked direct results (after direct results with the same rate).
 func PlaceAmongDirect(routes []RouteResult, direct []Result) {
-	rates := make([]*big.Rat, 0, len(direct))
-	for _, d := range direct {
-		if r, err := ParseDecimal(d.EffectiveRate); err == nil {
-			rates = append(rates, r)
-		}
-	}
+	rates := directRates(direct)
 	for i := range routes {
-		rr, err := ParseDecimal(routes[i].EffectiveRate)
-		if err != nil {
-			continue
+		if rr, err := ParseDecimal(routes[i].EffectiveRate); err == nil {
+			routes[i].DirectRank = rankAmong(rr, rates)
 		}
-		rank := 1
-		for _, r := range rates {
-			if r.Cmp(rr) >= 0 {
-				rank++
-			}
-		}
-		routes[i].DirectRank = rank
 	}
 }
 

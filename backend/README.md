@@ -54,6 +54,16 @@ Add `"include_routes": true` to get `routes`: estimated routes USD → USDC/USDT
 - Each leg lists its evidence (`table:id`). Every route has the flag `estimated`. Math: `internal/engine/routes.go`.
 - The API role needs `SELECT` on `exchange_bids`, `network_fee_observations`, `onramp_fees`, `send_fees`, `offramp_fees`, `ramp_chains`.
 
+### Bank fee schedules (M4c)
+
+Add `"include_banks": true` to get `banks`: estimated bank transfer costs (Bank of America, Chase, Wells Fargo wire and ExpressSend, Citi). Default off. Plan: [`../docs/m4c-plan.md`](../docs/m4c-plan.md).
+
+- Data: `bank_fees` and `bank_send_fee_tiers` (migration 0006), copied from the Money Map dashboard (`traditional.json`). No live bank calls.
+- Method (Money Map): cost = send fee (flat or by amount tier) + receive fee + SWIFT fee + amount × spread %; recipient = (amount − cost) × reference rate. Min, typical and max; ranked on the typical value. Math: `internal/engine/banks.go`.
+- Excluded: `usd_payout` (4 US-DO wires pay USD), `above_maximum`, `below_minimum`, `fees_exceed_amount`.
+- Flags: every result has `estimated` and `spread_estimated` (banks do not publish their FX spread); `fee_date_unknown` while the fees have no check date.
+- The API role needs `SELECT` on `bank_fees` and `bank_send_fee_tiers`.
+
 ## Run
 
 Requires Go 1.27 and a PostgreSQL database with the migrations in `../database/migrations/`.

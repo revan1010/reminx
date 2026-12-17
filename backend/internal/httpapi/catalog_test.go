@@ -174,6 +174,9 @@ func (f fakeReader) LatestReference(context.Context, string, string, time.Durati
 func (f fakeReader) RouteData(context.Context, string, time.Time) (*store.RouteData, error) {
 	return nil, f.err
 }
+func (f fakeReader) BankData(context.Context, string) (*store.BankData, error) {
+	return nil, f.err
+}
 func (f fakeReader) LatestQuotes(context.Context, store.LatestFilter) ([]store.Quote, error) {
 	return nil, f.err
 }
