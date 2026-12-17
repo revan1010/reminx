@@ -570,4 +570,13 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - Result: `npm test` **141 tests, 141 pass, 0 fail** (was 138). `npm run typecheck`: 0 errors.
 - Not done (needs approval): apply 0005 to `reminx_dev` and `reminx`; push (redeploys the 5 ingestion services through `/ingestion/**`; the `fx` job then sends the ETH-BRL request every hour).
 
-**Next:** M4b step 4 (apply 0005, deploy the fx change): needs approval.
+## 2026-12-17 — M4b step 4a: migration 0005 applied (owner approved)
+
+- One tunnel use (owner approved), opened about 00:40 UTC (19:40 Eastern, 2026-12-16), stopped by process ID at 00:46 UTC. Password file deleted.
+- Before: `reminx_dev` and `reminx` each had 4 migrations; constraint `exchange_bids_asset_check` = USDC, USDT.
+- `reminx_dev`: `migrate` applied `0005_routes.sql` (4 already applied), exit 0.
+- `reminx` (production): `migrate` applied `0005_routes.sql` (4 already applied), exit 0, about 00:45 UTC.
+- Check on both (read-only transaction): `onramp_fees` 4, `send_fees` 8, `offramp_fees` 10, `ramp_chains` 34, `schema_migrations` 5, 0 rows without a provider; the check now allows USDC, USDT, ETH. Bid rows not changed (dev 54, production 126).
+- `reminx_api` gets no access to the new tables yet (GRANT in step 7).
+
+**Next:** M4b step 4b: push commit `7091406` (redeploys the 5 ingestion services; the `fx` job then sends the ETH-BRL request every hour). Needs approval.
