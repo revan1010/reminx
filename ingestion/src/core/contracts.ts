@@ -93,6 +93,8 @@ export interface RemittanceAdapter {
 // Not remittance quotes; they go to their own tables.
 
 export type StablecoinAsset = 'USDC' | 'USDT';
+/** Assets in exchange_bids: the stablecoins, plus ETH (for the ETH/USD price of the Ethereum send fee, M4b). */
+export type BidAsset = StablecoinAsset | 'ETH';
 
 /** rate = quoteCurrency units per 1 baseCurrency unit, as a decimal string. */
 export interface FxRate {
@@ -115,7 +117,7 @@ export interface FxSnapshot {
 /** bestBid = quoteCurrency units per 1 asset. Decimal strings. */
 export interface ExchangeBid {
   providerSlug: string;
-  asset: StablecoinAsset;
+  asset: BidAsset;
   quoteCurrency: string;
   marketSymbol: string;
   priceType: 'best_bid' | 'derived_bid';

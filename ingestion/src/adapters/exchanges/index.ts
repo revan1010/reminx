@@ -58,7 +58,7 @@ async function store(ctx: TaskContext, providerSlug: string, bids: ExchangeBid[]
   return { stored, accepted: bids.length, rejected: 0, warnings };
 }
 
-/** 17 tasks: 16 order books + 1 Quidax tickers request. */
+/** 18 tasks: 17 order books (16 stablecoin + ETH-BRL) + 1 Quidax tickers request. */
 export function exchangeBidTasks(markets: readonly BookMarket[] = BOOK_MARKETS): JobTask[] {
   const books: JobTask[] = markets.map((m) => ({
     label: `${m.exchange} ${m.asset}-${m.currency}`,

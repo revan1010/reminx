@@ -98,9 +98,11 @@ describe('provider timestamps', () => {
 });
 
 describe('exchange parsers (synthetic payloads)', () => {
-  test('there are 16 order-book markets with unique endpoints', () => {
-    assert.equal(BOOK_MARKETS.length, 16);
-    assert.equal(new Set(BOOK_MARKETS.map((m) => m.endpoint)).size, 16);
+  test('there are 17 order-book markets (16 stablecoin + ETH-BRL) with unique endpoints', () => {
+    assert.equal(BOOK_MARKETS.length, 17);
+    assert.equal(new Set(BOOK_MARKETS.map((m) => m.endpoint)).size, 17);
+    assert.deepEqual(BOOK_MARKETS.filter((m) => m.asset === 'ETH').map((m) => [m.exchange, m.marketSymbol, m.url]),
+      [['mercado_bitcoin', 'ETH-BRL', 'https://api.mercadobitcoin.net/api/v4/ETH-BRL/orderbook?limit=100']]);
   });
 
   const expected: Record<string, { bestBid: string; depth: string; levels: number; ts: string | null }> = {
@@ -112,6 +114,7 @@ describe('exchange parsers (synthetic payloads)', () => {
     indodax_usdtidr: { bestBid: '16484', depth: '4900.5', levels: 2, ts: null },
     btcturk_usdctry: { bestBid: '41.958', depth: '12002', levels: 2, ts: '2026-12-15T12:00:00.001Z' },
     luno_usdtngn: { bestBid: '1449', depth: '1518.54', levels: 2, ts: '2026-12-15T12:00:00.000Z' },
+    mercado_bitcoin_eth_brl: { bestBid: '7800.5', depth: '3', levels: 2, ts: '2026-12-15T12:00:00.000Z' },
   };
   for (const [endpoint, want] of Object.entries(expected)) {
     test(`${endpoint}: best bid, depth, levels and timestamp`, async () => {
@@ -200,15 +203,16 @@ describe('interbank', () => {
 });
 
 describe('fx job with PGlite', () => {
-  test('a fixture run stores 10 rates and 18 bids, all labelled fixture', async () => {
+  test('a fixture run stores 10 rates and 19 bids (18 stablecoin + 1 ETH), all labelled fixture', async () => {
     const db = await createTestDb();
     try {
       const s = await fxRun(db, fixtureHttp());
       assert.equal(s.status, 'success');
-      assert.equal(s.counters.requestsMade, 18); // 1 interbank + 16 books + 1 Quidax
-      assert.equal(s.counters.quotesStored, 28);
+      assert.equal(s.counters.requestsMade, 19); // 1 interbank + 17 books + 1 Quidax
+      assert.equal(s.counters.quotesStored, 29);
       assert.equal(await count(db, 'SELECT 1 FROM fx_reference_rates WHERE is_fallback = false'), 10);
-      assert.equal(await count(db, 'SELECT 1 FROM exchange_bids'), 18);
+      assert.equal(await count(db, 'SELECT 1 FROM exchange_bids'), 19);
+      assert.equal(await count(db, "SELECT 1 FROM exchange_bids WHERE asset = 'ETH' AND quote_currency = 'BRL' AND market_symbol = 'ETH-BRL'"), 1);
       assert.equal(await count(db, "SELECT 1 FROM exchange_bids WHERE price_type = 'derived_bid'"), 1);
       assert.equal(await count(db, "SELECT 1 FROM exchange_bids WHERE data_origin <> 'fixture' OR source_ref NOT LIKE 'fixture://%'"), 0);
       assert.equal(await count(db, "SELECT 1 FROM ingestion_runs WHERE job_key = 'fx' AND status = 'success'"), 1);
@@ -230,8 +234,8 @@ describe('fx job with PGlite', () => {
       const s = await fxRun(db, http);
       assert.equal(s.status, 'partial');
       assert.equal(http.endpoints.filter((e) => e.startsWith('bitso_')).length, 1); // the 3 other Bitso books are not sent
-      assert.equal(s.counters.requestsMade, 15);
-      assert.equal(await count(db, 'SELECT 1 FROM exchange_bids'), 14);
+      assert.equal(s.counters.requestsMade, 16);
+      assert.equal(await count(db, 'SELECT 1 FROM exchange_bids'), 15);
       assert.equal(await count(db, 'SELECT 1 FROM fx_reference_rates'), 10);
       const run = (await db.query<{ error_summary: string }>('SELECT error_summary FROM ingestion_runs')).rows[0]!;
       assert.match(run.error_summary, /stopped: blocked: .*group bitso; 3 task\(s\) skipped/);
@@ -260,7 +264,7 @@ describe('fx job with PGlite', () => {
       const again = await fxRun(db, fixtureHttp(), first.runId!);
       assert.equal(again.status, 'success');
       assert.equal(again.counters.quotesStored, 0);
-      assert.equal(await count(db, 'SELECT 1 FROM exchange_bids'), 18);
+      assert.equal(await count(db, 'SELECT 1 FROM exchange_bids'), 19);
       assert.equal(await count(db, 'SELECT 1 FROM fx_reference_rates'), 10);
     } finally {
       await db.close();

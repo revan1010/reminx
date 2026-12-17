@@ -530,3 +530,44 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - Before: `SELECT` on `corridors`, `ingestion_runs`, `providers`, `quote_observations`. After: the same plus `fx_reference_rates`.
 - Check: `reminx_api` cannot insert, update or delete `fx_reference_rates`, and cannot read `exchange_bids`. As `reminx_api` (`SET LOCAL ROLE`, read-only transaction): 30 FX rows readable, newest 20:06 UTC. Tunnel stopped, password file deleted.
 - The live API does not use the table yet: the push and deploy of `4d4b37a` and `4810a1e` are the next step (needs approval).
+
+## 2026-12-16 — M4 step 5b: deploy (POST /v1/compare live)
+
+- Owner approved. Push of `4d4b37a`, `4810a1e`, `3de0b23` at 20:51 UTC. `api` deployment `SUCCESS` at about 20:52 UTC (about 35 s). All other services: `SKIPPED` (watch paths).
+- Live check on the public URL: `/readyz` ready; `POST /v1/compare` US-IN 100 → 17 results, 0 excluded, reference `exchangerate_fun` 92.178646 (20:06 UTC); rank 1 Wise bank → bank (effective rate 90.7995, cost 1.4962 %), rank 2 WU bank → bank (89.8421, 2.5348 %). The same as the laptop demo, so `reminx_api` reads `fx_reference_rates`. `GET /v1/compare` → 405; missing `amount` → 400 `invalid_body`; `/v1/data-status` 200.
+- M4a (direct comparison) is complete. Open: the NGN reference question; M4b (stablecoin routes) needs its own plan.
+- Owner decision (NGN): the negative implied cost for US-NG is correct. Nigeria is a capital-controlled market: the official reference rate is lower than the rate that providers pay. Keep the value and the `negative_cost` flag (design §9: preserve valid negative costs). No change to the engine.
+
+## 2026-12-16 — M4b plan, step 1 source review, plan revision
+
+- `docs/m4b-plan.md`: plan for stablecoin routes (on-ramp → chain → off-ramp). Owner approved it with the recommended answers to Q1–Q7.
+- Step 1 source review (docs only, no API calls): Kraken public API is keyless, but its Global Terms §9 appear to forbid bots, data extraction and commercial use of "Our Content" (from a summary, not verbatim). Coinbase Exchange public API is keyless; its Market Data Terms gave HTTP 403. Neither is used.
+- Read of the Money Map cost engine (owner request): the real on-ramp cost is Coinbase retail fees (static, owner observed); the transfer cost is the Coinbase send fee (USDC free on most chains, USDT on Polygon $0.02, USDT on Ethereum gas × 1.33); chain support and off-ramp fees are dated JSON files. Reuse the data and rules, not the float math.
+- Owner approved the revision: on-ramp = Coinbase static fees; only ETH/USD is a new live value, from Mercado Bitcoin ETH-BRL ÷ interbank BRL (1 more request per hour to an approved exchange); no new provider. Plan section 3, 4, 6–10 and the source register updated.
+
+- Step 1 live call (owner approved): 1 request, `GET api.mercadobitcoin.net/api/v4/ETH-BRL/orderbook?limit=100` at 21:07 UTC (16:07 Eastern), with the Reminx user-agent. HTTP 200, JSON, 5,047 bytes. No block.
+  - 61 bid levels (sorted high to low), 100 ask levels, bid depth 65.04 ETH. Best bid 7,793 BRL, best ask 7,796 BRL. Timestamp in nanoseconds (same as the USDC/USDT books), equal to the request time.
+  - Sanity check: 7,793 ÷ 5.7777 (USDC-BRL bid, 04:45 UTC fixture) ≈ 1,349 USD per ETH. Same parser shape as the USDC/USDT books: the existing `markets.ts` entry works with `asset = ETH`.
+  - Fixture: `ingestion/test/fixtures/fx/live-20261216-mercado_bitcoin_eth_brl.json` (9 KB, `_fixture` label, body SHA-256). No personal data (checked for email, token, session, cookie, password, apikey). Temporary files deleted.
+- Step 1 done.
+
+
+## 2026-12-16 — M4b step 2: static data for review
+
+- `docs/m4b-static-data.md`: the seed rows for `ramp_fees` and `ramp_chains`, from Money Map commit `6f0a515` (`crypto.json`, `corridor-overrides.json`, `chain-support.json`). Values and sources copied; not checked again on the provider sites.
+- Content: Coinbase on-ramp fees (4 rows), Coinbase send-fee rules (5 rows), off-ramp fees for 9 exchange/currency pairs, chains per route (8 off-ramps), 7 owner points (E1–E7).
+- Check: every off-ramp and asset pair has at least one chain that both Coinbase and the off-ramp support among the 6 chains that Reminx measures. No code, no live calls, no database access.
+
+- Owner approved the static data with the recommended answers to E1–E7 (use the dated values; null date for Bitso MXN; leave out the unsourced USDT send fee; Luno ₦500 + VAT; depth check decides for Luno USDC; keep the Brazil route with a note; no route for US-GT and US-DO).
+
+
+## 2026-12-16 — M4b step 3: migration 0005 and the ETH-BRL market (offline)
+
+- `database/migrations/0005_routes.sql`: `exchange_bids.asset` accepts `ETH`; new tables `onramp_fees` (4 rows), `send_fees` (8), `offramp_fees` (10), `ramp_chains` (34), all from `docs/m4b-static-data.md`, each row with `checked_on` and `source`. Checks: date format `YYYY-MM[-DD]`, a `flat_usd` rule needs its amount, a `gas_markup` rule needs its factor, stamp duty needs its threshold. Change from the plan: one table per leg instead of one `ramp_fees` table.
+- `ingestion/src/adapters/exchanges/markets.ts`: `STABLECOIN_MARKETS` (16) + `ETH_MARKETS` (Mercado Bitcoin `ETH-BRL`) = `BOOK_MARKETS` (17). Same task group as the other Mercado Bitcoin books, so a block on that exchange also skips ETH. `src/core/contracts.ts`: `BidAsset = 'USDC' | 'USDT' | 'ETH'`.
+- The fx job now makes about 19 requests and stores 29 rows per run (was 18 and 28).
+- Tests: synthetic `synthetic-mercado_bitcoin_eth_brl.json` (labelled NOT real data); the recorded live file is checked (best bid 7,793, 61 levels, depth 65.03501997 ETH, timestamp 21:07:30.114 UTC; ETH/USD from the live BRL rate between 500 and 10,000). New migration test: seed counts, every chain row has an off-ramp fee and a send rule, exact decimals, refused bad rows, ETH allowed in the check.
+- Result: `npm test` **141 tests, 141 pass, 0 fail** (was 138). `npm run typecheck`: 0 errors.
+- Not done (needs approval): apply 0005 to `reminx_dev` and `reminx`; push (redeploys the 5 ingestion services through `/ingestion/**`; the `fx` job then sends the ETH-BRL request every hour).
+
+**Next:** M4b step 4 (apply 0005, deploy the fx change): needs approval.

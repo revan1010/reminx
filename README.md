@@ -45,7 +45,7 @@ Status (2026-12-16): **M1 approved.** **M2:** 4 hourly ingestion jobs run on Rai
 | `npm run migrate` | Applies new migrations to `DATABASE_URL` |
 | `npm run collect -- --job remittance:wise --fixture` | Runs the full pipeline with synthetic fixtures. Rows get the label `fixture`. |
 | `npm run collect -- --job remittance:wise --live --corridor US-IN --amount 100` | **Live** collection (calls the provider) |
-| `npm run collect -- --job fx --live` | **Live** interbank rates + exchange bids (about 18 requests) |
+| `npm run collect -- --job fx --live` | **Live** interbank rates + exchange bids (about 19 requests) |
 | `npm run collect -- --job network-fees --live` | **Live** on-chain fees (9 requests) |
 
 Jobs:
@@ -72,7 +72,8 @@ Jobs:
 | `ingestion_errors` | Failures and rejected variants, with a category |
 | `quote_observations` | One row per run × request × payment variant. Money is `NUMERIC`. NULL means unknown. `amount_basis` says if the fee is inside the amount (Wise, `sender_total`) or on top (WU, `send_principal`). Do not compare these rows directly. |
 | `fx_reference_rates` | One row per run × source × currency (USD base). `is_fallback` = the daily fallback source was used. |
-| `exchange_bids` | One row per run × exchange × asset (USDC/USDT) × currency: best bid, visible depth, levels. Quidax USDC is a `derived_bid`. |
+| `exchange_bids` | One row per run × exchange × asset (USDC/USDT, and ETH for ETH-BRL) × currency: best bid, visible depth, levels. Quidax USDC is a `derived_bid`. ETH-BRL (Mercado Bitcoin) gives ETH/USD = bid ÷ interbank BRL, for M4b. |
+| `onramp_fees`, `send_fees`, `offramp_fees`, `ramp_chains` | M4b static route data (migration 0005): Coinbase on-ramp and send fees, off-ramp fees, and the chains each route can use. Hand-kept, with `checked_on` and `source` per row (`docs/m4b-static-data.md`). |
 | `network_fee_observations` | One row per run × chain × transfer kind. Fee in base units and native units. **No USD value** (no token price source). `is_complete = false` when an L2's L1 fee was missing. |
 
 Example query: the latest live quotes for US-IN at 100 USD:

@@ -81,7 +81,7 @@ describe('real Western Union response (2026-12-16)', async () => {
 // (2026-12-16 04:45 UTC, run 8aeada77…). Evidence, not fresh prices.
 
 describe('real fx responses (2026-12-16)', async () => {
-  const { BOOK_MARKETS } = await import('../src/adapters/exchanges/markets.ts');
+  const { BOOK_MARKETS, STABLECOIN_MARKETS, ETH_MARKETS } = await import('../src/adapters/exchanges/markets.ts');
   const { collectBook, collectQuidax } = await import('../src/adapters/exchanges/index.ts');
   const { collectInterbank } = await import('../src/adapters/interbank/index.ts');
   const { FX_CURRENCIES } = await import('../src/adapters/fx-job.ts');
@@ -111,7 +111,7 @@ describe('real fx responses (2026-12-16)', async () => {
   // Exchanges with no timestamp in the payload.
   const NO_TS = new Set(['coins_pro', 'indodax']);
 
-  for (const m of BOOK_MARKETS) {
+  for (const m of STABLECOIN_MARKETS) {
     test(`${m.endpoint}: a real book parses, and the best bid is within 15% of interbank`, async () => {
       const b = await collectBook(m, fxCtx);
       assert.ok(b.bidLevels! > 1);
@@ -127,6 +127,20 @@ describe('real fx responses (2026-12-16)', async () => {
   test('Mercado Bitcoin sends nanoseconds; they parse to the capture second', async () => {
     const b = await collectBook(BOOK_MARKETS.find((m) => m.endpoint === 'mercado_bitcoin_usdc_brl')!, fxCtx);
     assert.equal(b.providerTimestamp?.toISOString(), '2026-12-16T04:45:50.862Z');
+  });
+
+  // ETH-BRL: one recorded call (owner approved, 2026-12-16 21:07 UTC), for M4b.
+  test('mercado_bitcoin_eth_brl: a real ETH book parses; ETH/USD from the BRL rate is plausible', async () => {
+    const ethAt = new Date('2026-12-16T21:07:29Z');
+    const b = await collectBook(ETH_MARKETS[0]!, { ...fxCtx, now: () => ethAt });
+    assert.equal(b.asset, 'ETH');
+    assert.equal(b.bestBid, '7793');
+    assert.equal(b.bidLevels, 61);
+    assert.equal(b.bidDepthBase, '65.03501997');
+    assert.equal(b.providerTimestamp?.toISOString(), '2026-12-16T21:07:30.114Z');
+    const brl = ib.snapshot.rates.find((r) => r.quoteCurrency === 'BRL')!.rate;
+    const ethUsd = new Decimal(b.bestBid).div(brl);
+    assert.ok(ethUsd.gt(500) && ethUsd.lt(10000), `ETH/USD ${ethUsd.toString()}`);
   });
 
   test('Quidax: USDC = usdcusdt.buy × usdtngn.buy, exactly', async () => {
