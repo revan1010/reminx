@@ -1,6 +1,6 @@
 # M5 plan: Python agent
 
-Status: **approved by the owner on 2026-12-17** with all recommendations in section 9: Opus 5.5 (`claude-opus-5-5`); the owner signs in (`ant auth login` or `ANTHROPIC_API_KEY`) and sets a monthly spend limit; `brew install uv` with Python 3.12; questions and tool results go to Anthropic; `agent/` in the public repo. Bank estimates from M4c added the same day. Choices from the brainstorm: manual tool loop, local command-line agent first, the 5 design tools on the existing Go endpoints. The model and the API account are owner decisions (section 9).
+Status: **approved by the owner on 2026-12-17** with the recommendations in section 9, except the model: **Haiku 5.5 (`claude-haiku-5-5`)** is the default (owner decision after a price check and a 4-question test, 2026-12-17; see the implementation log). The owner set `ANTHROPIC_API_KEY` in `agent/.env` (git-ignored) and sets a monthly spend limit; `brew install uv` with Python 3.12; questions and tool results go to Anthropic; `agent/` in the public repo. Bank estimates from M4c added the same day. Choices from the brainstorm: manual tool loop, local command-line agent first, the 5 design tools on the existing Go endpoints. The model and the API account are owner decisions (section 9).
 
 ## 1. Goal
 
@@ -115,7 +115,7 @@ System prompt rules (short list):
 
 Model errors (rate limit, overload, network): the SDK retries twice. After that, the agent says that the model is unavailable and, when it can, prints the plain `compare_routes` top results without AI text ("deterministic fallback", design §10).
 
-`refusal`: the agent says it cannot help with that question. With Opus 5.5 we turn on Anthropic's server-side fallback (`fallbacks: "default"`), so a false refusal is answered by another model in the same call. You can turn it off.
+`refusal`: the agent says it cannot help with that question. Haiku 5.5 has no server-side fallback. On Sonnet 5.5 and Opus 5.5 the loop turns on Anthropic's server-side fallback (`fallbacks: "default"`), so a false refusal is answered by another model in the same call.
 
 ## 7. Evals (step 5c)
 
@@ -160,7 +160,7 @@ Phase 2 adds `agent/reminx_agent/server.py` (SSE), a Go handler for `/v1/agent/c
 
 | # | Question | My recommendation |
 |---|---|---|
-| 1 | Model | **Claude Opus 5.5** (`claude-opus-5-5`) as the default, with effort set explicitly. The model is one setting (`REMINX_AGENT_MODEL`), so a change later is easy. You choose; I do not switch to a cheaper model without your word. |
+| 1 | Model | **Decided: Claude Haiku 5.5** (`claude-haiku-5-5`), effort `medium`. Test: 4/4 checks, $0.0011 per question (Sonnet 5.5: 4/4, $0.0162). The model is one setting (`REMINX_AGENT_MODEL`); step 5c can test Sonnet 5.5 again. |
 | 2 | API account | You run `ant auth login` (browser sign-in to the Claude Console, no key to copy) or set `ANTHROPIC_API_KEY` yourself. I never see or print the key. Please set a **monthly spend limit** in the Console first. |
 | 3 | Python | The Mac has Python 3.9; the SDK needs 3.10 or newer. Install `uv` with Homebrew (`brew install uv`), which then gets Python 3.12 for `agent/` only. This is a download, so I ask first. |
 | 4 | Data | Your questions and the tool results go to Anthropic. They hold no personal data in phase 1. OK? |
@@ -172,9 +172,9 @@ Rough estimate, to be measured in step 5a:
 
 | Item | Estimate |
 |---|---|
-| One question (2–3 model passes, about 30,000 input and 1,500 output tokens, with trimmed tool results) | Opus 5.5 about $0.15; Sonnet 5.5 about $0.08; Haiku 5.5 under $0.01 |
+| One question (measured 2026-12-17, 2–3 model passes, with prompt caching) | Haiku 5.5 about $0.001; Sonnet 5.5 about $0.016; Opus 5.5 not measured (about 2× Sonnet by price) |
 | Prompt caching of the tools and the system prompt | Cuts the input cost of later passes |
-| One eval run (about 25 questions, plus grading) | Opus 5.5 about $5 |
+| One eval run (about 25 questions, plus grading) | Haiku 5.5 about $0.05; with Sonnet 5.5 for comparison about $0.50 more |
 | Railway | No cost in phase 1. Phase 2 adds one small service (cost plan in the phase 2 revision). |
 
 Access rules:

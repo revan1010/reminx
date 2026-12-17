@@ -10,12 +10,31 @@ DEFAULT_API_URL = "https://api-production-3e0814a7.up.railway.app"
 class Config:
     api_url: str = DEFAULT_API_URL
     http_timeout_s: float = 10.0
-    model: str = "claude-opus-5-5"
+    model: str = "claude-haiku-5-5"
+
+
+ENV_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
+
+
+def load_env_file(path: str = ENV_FILE) -> None:
+    """Put ANTHROPIC_API_KEY from agent/.env into the environment, if it is not set.
+
+    The value is never printed or logged. Git ignores .env files.
+    """
+    if os.environ.get("ANTHROPIC_API_KEY") or not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            key, sep, value = line.strip().partition("=")
+            if sep and key.strip() == "ANTHROPIC_API_KEY":
+                os.environ["ANTHROPIC_API_KEY"] = value.strip().strip("'\"")
+                return
 
 
 def load() -> Config:
+    load_env_file()
     return Config(
         api_url=os.environ.get("REMINX_API_URL", DEFAULT_API_URL).rstrip("/"),
         http_timeout_s=float(os.environ.get("REMINX_HTTP_TIMEOUT_S", "10")),
-        model=os.environ.get("REMINX_AGENT_MODEL", "claude-opus-5-5"),
+        model=os.environ.get("REMINX_AGENT_MODEL", "claude-haiku-5-5"),
     )

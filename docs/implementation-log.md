@@ -736,3 +736,22 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
   - Fix from this check: two Wise results had the same categories; the trim now keeps the method codes (`pay_in_method`, `pay_out_method`).
 
 **Next:** M5 step 5a-2 (manual loop and CLI) needs the owner's Claude Console sign-in (`ant auth login` or `ANTHROPIC_API_KEY`) and a monthly spend limit before the first paid model calls. Other open items unchanged: backup check after 06:30 UTC on 2026-12-18 (`15 tables`, `backup done`); cost check about 2026-12-23; Coinbase and bank fee re-check before M6.
+
+## 2026-12-17 — M5: model price check and first model test (owner request)
+
+- Owner: Opus 5.5 is not needed; test Haiku or other cheaper models and check prices first. Owner put an API key in `agent/.env` (git-ignored; set to mode 600; never read or printed). Free check (`models.list`): Haiku 5.5, Sonnet 5.5, Opus 5.5 available.
+- Prices (platform.claude.com pricing page, read 2026-12-17), USD per million tokens, input / cache write 5 min / cache read / output: Haiku 5.5 0.10 / 0.125 / 0.01 / 0.50 (prompts up to 100K tokens); Sonnet 5.5 2 / 2.50 / 0.10 / 10; Opus 5.5 4 / 5 / 0.20 / 20; Haiku 4.5 1 / 1.25 / 0.10 / 5 (older and 10× the price of Haiku 5.5, so not tested).
+- New: `agent/reminx_agent/loop.py` (manual loop: tool calls in parallel, all results in one message, full assistant content kept, limits 6 passes and 8 tool calls, adaptive thinking, effort setting, top-level prompt caching, refusal fallback `"default"` on Sonnet and Opus), `prompt.py` (system prompt), `config.load_env_file`, `evals/compare_models.py` (4 questions, code checks, number grounding check, cost from real token counts).
+- Run at 20:05 UTC (15:05 Eastern), effort `medium`, 8 paid conversations, total cost $0.069:
+
+| Model | Checks passed | Numbers not in tool results | Cost per question | Time per question |
+|---|---|---|---|---|
+| Haiku 5.5 | 4/4 | 0 | $0.0011 | 7.3 s |
+| Sonnet 5.5 | 4/4 | 0 | $0.0162 | 7.2 s |
+
+- The first report showed 3/4 for both: the "vague question" check looked only for a "?". Both answers asked for the country and the amount in words; the check was fixed and applied to the saved answers (no new calls).
+- Read of the answers: both models used the right tools, copied numbers exactly, said "estimated", explained the flags, declined the Canada transfer and listed the 10 corridors. Sonnet was a little more complete (it explained the Western Union fee basis and added the bank estimate for Mexico). Haiku is about 15× cheaper at the same speed.
+
+- **Owner decision (20:07 UTC, 15:07 Eastern): default model Haiku 5.5** (`claude-haiku-5-5`). `config.py`, `docs/m5-plan.md` (status, section 9, costs) and `agent/README.md` updated.
+
+**Next:** step 5a-2: CLI (`reminx_agent/cli.py`) and 3 example chats with turn, tool and token counts and cost. Open items unchanged: backup check after 06:30 UTC on 2026-12-18 (`15 tables`, `backup done`); cost check about 2026-12-23; Coinbase and bank fee re-check before M6.

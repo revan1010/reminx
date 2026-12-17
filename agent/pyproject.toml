@@ -3,6 +3,7 @@ name = "reminx-agent"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.22.0",
     "httpx>=0.29.0",
 ]
 

@@ -2,7 +2,7 @@
 
 A read-only Python agent that answers remittance questions with Reminx data. Plan: [`docs/m5-plan.md`](../docs/m5-plan.md).
 
-Status: **step 5a-1** (tools and unit tests). No model calls yet; the loop and the CLI come in step 5a-2.
+Status: **step 5a-2 in progress**. Done: tools and unit tests (5a-1), the manual loop (`reminx_agent/loop.py`), the system prompt, and a model test (`evals/compare_models.py`, paid). The CLI comes next.
 
 ## Setup
 
@@ -42,4 +42,13 @@ Rules:
 |---|---|
 | `REMINX_API_URL` | `https://api-production-3e0814a7.up.railway.app` |
 | `REMINX_HTTP_TIMEOUT_S` | `10` |
-| `REMINX_AGENT_MODEL` | `claude-opus-5-5` (used from step 5a-2) |
+| `REMINX_AGENT_MODEL` | `claude-haiku-5-5` (owner decision; `claude-sonnet-5-5` and `claude-opus-5-5` also work) |
+| `ANTHROPIC_API_KEY` | read from `agent/.env` when not set (git-ignored; never printed) |
+
+## Model test (paid, owner approval per run)
+
+```bash
+cd agent && uv run python -m evals.compare_models claude-haiku-5-5 claude-sonnet-5-5
+```
+
+4 fixed questions per model, code checks, a check that every number in an answer is in a tool result, and the cost from the real token counts. Output: `evals/out/` (git-ignored).
