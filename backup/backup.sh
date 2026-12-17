@@ -20,7 +20,7 @@ PREFIX="${BACKUP_PREFIX:-daily}"
 RETENTION_DAYS="${RETENTION_DAYS:-14}"
 TEST_DB=reminx_restore_test
 WORK=/tmp/reminx-backup
-TABLES="schema_migrations providers corridors ingestion_runs ingestion_errors quote_observations fx_reference_rates exchange_bids network_fee_observations"
+TABLES="schema_migrations providers corridors ingestion_runs ingestion_errors quote_observations fx_reference_rates exchange_bids network_fee_observations onramp_fees send_fees offramp_fees ramp_chains"
 
 : "${DATABASE_URL:?DATABASE_URL is not set}"
 : "${S3_BUCKET:?S3_BUCKET is not set}"

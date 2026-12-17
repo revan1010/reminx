@@ -643,4 +643,10 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - Night runs: `reminx` (network fees), `ingest-fx`, `ingest-remittance-wise` and `ingest-remittance-wu` each have one EXITED run per hour from 00:00 to 06:00 UTC (19:00 to 01:00 Eastern), 7 runs each, no gaps.
 - fx: all 6 runs on the new deployment (01:05 to 06:05 UTC) `success | requests 19 | stored 29 | rejected 0 | errors 0`, `mercado_bitcoin ETH-BRL: 1 stored` each time.
 
-**Next:** open items: owner decision on the backup `TABLES` fix; cost check about 2026-12-23; owner to re-check the Coinbase fees (dated 2026-06) before M6. M5 (Python agent) brainstorm started; M5 plan and M6 (frontend) need owner approval.
+## 2026-12-17 — Backup check list covers the route tables (owner approved)
+
+- `backup/backup.sh`: `TABLES` now lists 13 tables (added `onramp_fees`, `send_fees`, `offramp_fees`, `ramp_chains`). The dump check and the restore-test row counts now cover them.
+- Checks: `sh -n` ok; the list matches every `CREATE TABLE` in migrations 0001–0005, plus `schema_migrations` (made by the migrate tool).
+- Push redeploys `backup-reminx` only. Proof: the next scheduled run (06:30 UTC on 2026-12-18, 01:30 Eastern) must log `13 tables` and `backup done`.
+
+**Next:** open items: check the 2026-12-18 backup log (`13 tables`); cost check about 2026-12-23; owner to re-check the Coinbase fees (dated 2026-06) before M6. M5 (Python agent) brainstorm started; M5 plan and M6 (frontend) need owner approval.
