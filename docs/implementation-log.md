@@ -600,4 +600,32 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - Result: `go test ./...` **51 tests pass** (was 48), 0 skipped. `go vet` and `gofmt` clean. No production access, no live calls.
 - Note: until the step 7 GRANT, `include_routes: true` on production returns 500 (no read access to the new tables). The GRANT goes before the push.
 
-**Next:** M4b step 7 (needs approval for each part): demo on production data through the tunnel (read-only), `GRANT SELECT` on 6 tables to `reminx_api`, commit, push (redeploys `api`), live check.
+## 2026-12-17 — M4b step 7a: demo on production data (owner approved, read-only)
+
+- One tunnel use (owner approved), about 01:17–01:18 UTC (20:17–20:18 Eastern). Local API from commit `8d851a4` on port 8089 with `default_transaction_read_only=on`. Stopped by process ID; password file, binary, log and responses deleted.
+- `POST /v1/compare` with `include_routes: true`, 100 USD, all 10 corridors: all HTTP 200, 0 errors in the API log. Without `include_routes`: no `routes` field, same results (US-MX 33).
+
+| Corridor | Routes | Best route (cost %) | Best direct (cost %) | Notes |
+|---|---|---|---|---|
+| US-MX | 4 | ACH USDC Base → Bitso (0.81) | Wise (1.69) | `fee_date_unknown` (Bitso MXN) |
+| US-IN | 4 | ACH USDC Ethereum → CoinDCX (−7.78) | Wise (1.39) | `negative_cost`, `parallel_market` |
+| US-PH | 4 | ACH USDC Arbitrum → Coins.ph (0.23) | Wise (1.57) | 4 free-chain alternatives |
+| US-BR | 4 | ACH USDC Polygon → Mercado Bitcoin (0.84) | Wise (1.82) | |
+| US-TR | 4 | ACH USDC Solana → BtcTurk (0.34) | WU (2.70) | |
+| US-AR | 4 | ACH USDC Base → Bitso (−7.15) | Wise (2.51) | `negative_cost`, `parallel_market` |
+| US-NG | 8 | ACH USDC Polygon → Quidax (−8.98) | Wise (−7.47) | `depth_unknown` (Quidax) |
+| US-ID | 4 | ACH USDC Base → Indodax (0.81) | WU (1.12) | |
+| US-GT, US-DO | 0 | — | — | `no_offramp` (as planned) |
+
+- Card routes cost about 2.4 points more than ACH (the Coinbase card fee). USDT routes choose Ethereum (send fee about $0.014 at the current gas) over Polygon ($0.02 flat). USDC on Ethereum: about $0.011.
+- Limits work on real data: 10,000 USD → Luno USDC `insufficient_liquidity` (book depth); 1 USD → Indodax `below_minimum` (Rp 100,000).
+- Not done (needs approval): `GRANT SELECT` to `reminx_api`, push, live check.
+
+## 2026-12-17 — M4b step 7b: read grant for the route tables (owner approved)
+
+- One tunnel use (owner approved), about 01:19 UTC (20:19 Eastern); stopped by process ID, password file deleted.
+- Before: `reminx_api` had `SELECT` on 5 tables (`corridors`, `fx_reference_rates`, `ingestion_runs`, `providers`, `quote_observations`).
+- `GRANT SELECT ON exchange_bids, network_fee_observations, onramp_fees, send_fees, offramp_fees, ramp_chains TO reminx_api` on `reminx`, committed 01:19:11 UTC.
+- Check (read-only transaction, `SET LOCAL ROLE reminx_api`): bids 145, gas 64, onramp 4, send 8, offramp 10, chains 34 rows readable; `ingestion_errors` still refused (permission denied). Now 11 tables with `SELECT`.
+
+**Next:** M4b step 7c: push `8d851a4` and this log (redeploys `api`), then a live `POST /v1/compare` with `include_routes: true`. Needs approval.
