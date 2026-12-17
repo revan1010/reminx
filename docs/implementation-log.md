@@ -628,4 +628,19 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - `GRANT SELECT ON exchange_bids, network_fee_observations, onramp_fees, send_fees, offramp_fees, ramp_chains TO reminx_api` on `reminx`, committed 01:19:11 UTC.
 - Check (read-only transaction, `SET LOCAL ROLE reminx_api`): bids 145, gas 64, onramp 4, send 8, offramp 10, chains 34 rows readable; `ingestion_errors` still refused (permission denied). Now 11 tables with `SELECT`.
 
-**Next:** M4b step 7c: push `8d851a4` and this log (redeploys `api`), then a live `POST /v1/compare` with `include_routes: true`. Needs approval.
+## 2026-12-17 — M4b step 7c: push and live check (owner approved) — M4b done
+
+- Secret scan of the log diff: clean. Commit `adeb863`. Push `9490ea8..adeb863` at about 01:19 UTC (20:19 Eastern).
+- Deployments at 01:19:50 UTC (20:19:50 Eastern): `api` SUCCESS; `ingest-fx`, `ingest-remittance-wise`, `backup-reminx` and the other services SKIPPED (no `ingestion/` or `backup/` change).
+- Live check at 01:20 UTC (20:20 Eastern) on the public API: `/readyz` ready. `POST /v1/compare` `{"corridor":"US-MX","amount":"100","include_routes":true}` → HTTP 200, 33 direct results (best Wise 1.69 %), 4 routes: ACH USDC Base → Bitso 1,981.42 MXN (0.81 %, direct rank 1), card USDC Base (3.23 %), ACH USDT Ethereum (3.71 %), card USDT Ethereum (6.01 %); 0 excluded. Same values as the 7a demo. Without `include_routes`: no `routes` field, 33 results.
+- M4b is done: stablecoin routes are live behind `include_routes` (default off).
+
+## 2026-12-17 — First scheduled backup and night runs after M4b
+
+- Check at 06:46 UTC (01:46 Eastern). No tunnel; Railway CLI only.
+- Backup: `backup-reminx` cron ran at 06:30:47 UTC (01:30:47 Eastern), EXITED, 6 s. Log: `dump ok: reminx-20261217T0630Z.dump, 725654 bytes, 9 tables`, `upload ok`, `retention: 14 days, deleted 0, kept 3`, `backup done`.
+- Gap found: `backup/backup.sh` checks a fixed list of 9 tables (`TABLES`). The 4 tables from migration 0005 (`onramp_fees`, `send_fees`, `offramp_fees`, `ramp_chains`) are not in the list. `pg_dump` dumps the whole database and finished with no error, so the data is very likely in the dump, but the script does not check it. Fix (add the 4 tables to `TABLES`) changes `backup/**` and redeploys `backup-reminx`: needs owner approval.
+- Night runs: `reminx` (network fees), `ingest-fx`, `ingest-remittance-wise` and `ingest-remittance-wu` each have one EXITED run per hour from 00:00 to 06:00 UTC (19:00 to 01:00 Eastern), 7 runs each, no gaps.
+- fx: all 6 runs on the new deployment (01:05 to 06:05 UTC) `success | requests 19 | stored 29 | rejected 0 | errors 0`, `mercado_bitcoin ETH-BRL: 1 stored` each time.
+
+**Next:** open items: owner decision on the backup `TABLES` fix; cost check about 2026-12-23; owner to re-check the Coinbase fees (dated 2026-06) before M6. M5 (Python agent) brainstorm started; M5 plan and M6 (frontend) need owner approval.
