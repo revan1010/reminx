@@ -1,0 +1,67 @@
+# Reminx web (M6)
+
+The public web page for Reminx: a dashboard and a chat on the Go API. Plan: `docs/m6-plan.md`.
+
+Status: step 6d (dashboard and chat). Deploy comes in step 6e.
+
+## Rules
+
+- No payment buttons. No accounts. No cookies, analytics or stored data.
+- The page does no money math. It only rounds API decimal strings for display (`src/lib/format.ts`).
+- The browser gets no secrets. It only calls the public API.
+
+## Run
+
+Node 26. From `web/`:
+
+```bash
+npm ci
+```
+```bash
+npm run dev
+```
+
+The dev server (http://localhost:3000) sends `/v1/*` to the public API through a dev-only proxy, so no CORS change is needed. Set `REMINX_API_PROXY` to use another API.
+
+## Free chat test (no Claude calls)
+
+```bash
+python3 -I web/scripts/fake-chat-server.py
+```
+
+Then start the preview config `web-fake-chat` (dev server on port 3002 with `REMINX_API_PROXY=http://127.0.0.1:8099`). The chat streams a fake answer; the dashboard calls fail on purpose.
+
+The dev server has `compress: false`: with gzip, Next.js holds back the chat stream until the end. Production is not affected (static files; the browser calls the Go API directly, and the Railway edge does not compress `text/event-stream`).
+
+## Test and build
+
+```bash
+npm test
+```
+```bash
+npm run typecheck && npm run lint
+```
+```bash
+NEXT_PUBLIC_API_URL=https://api-production-3e0814a7.up.railway.app npm run build
+```
+
+The build writes static files to `out/` (no Node server in production). `NEXT_PUBLIC_API_URL` is read at build time; it is not a secret.
+
+## Files
+
+| Path | Content |
+|---|---|
+| `src/lib/types.ts` | Types for the API fields the page uses (source: `backend/openapi.yaml`) |
+| `src/lib/api.ts` | Client for `/v1/corridors`, `/v1/data-status`, `/v1/compare`, `/v1/quotes/history`; API error format; `Retry-After` |
+| `src/lib/sse.ts` | Chat stream reader for `POST /v1/agent/chat` (fetch + stream, because the request is a POST) |
+| `src/lib/format.ts` | Money, rate, percent, time and flag text |
+| `src/lib/history.ts` | History chart data: best option per provider, points, gaps, hour groups, axis ticks, color slots |
+| `src/lib/chat.ts` | Chat rules: history as text (failed turns left out, 20 questions, 60 KB body), tool and error text |
+| `src/lib/selection.ts` | Selection in the URL query (shared by the dashboard and the chat) |
+| `src/lib/freshness.ts` | Freshness level for the badge (ok, warn, stale, unknown) |
+| `src/components/` | `AppShell` (chat on the right; tabs below 1000 px), `Chat`, `Dashboard` (data loading), `Controls`, `FreshnessBadge`, `QuoteTable`, `HistoryChart` (24 h or 7 days, own SVG, table view), `Estimates` (routes, banks, excluded, notes), `StatusMessage` |
+| `tests/fixtures/` | Responses saved from the public API on 2026-12-17 (real ids replaced) |
+
+## Versions
+
+Pinned in `package-lock.json`. TypeScript is 6.0.3, because `eslint-config-next` 16.5.3 does not accept TypeScript 7. ESLint 10 gives peer warnings from the Next lint plugins at install; lint runs correctly.

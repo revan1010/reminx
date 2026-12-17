@@ -1,0 +1,42 @@
+.table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.caption { text-align: left; font-size: 0.85rem; color: var(--muted); padding-bottom: 0.4rem; }
+.table th { text-align: left; font-weight: 600; font-size: 0.8rem; color: var(--muted); border-bottom: 2px solid var(--line-strong); padding: 0.5rem 0.5rem; white-space: nowrap; }
+.table td { border-bottom: 1px solid var(--line); padding: 0.6rem 0.5rem; vertical-align: top; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table th.num { text-align: right; }
+.rank { color: var(--muted); font-variant-numeric: tabular-nums; }
+.best td { background: var(--accent-bg); }
+.provider { font-weight: 600; }
+.method { color: var(--muted); font-size: 0.85rem; }
+.receive { font-weight: 600; }
+.flags { display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; margin: 0.3rem 0 0; padding: 0; }
+.flag { font-size: 0.72rem; padding: 0.05rem 0.4rem; border-radius: 0.6rem; background: var(--warn-bg); color: var(--text); border: 1px solid var(--warn); }
+.action { text-align: right; }
+.toggle, .more { font: inherit; font-size: 0.85rem; color: var(--link); background: none; border: 1px solid var(--line-strong); border-radius: 0.4rem; padding: 0.35rem 0.6rem; cursor: pointer; min-height: 2.25rem; }
+.toggle:focus-visible, .more:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.more { margin-top: 0.75rem; }
+.detailsRow td { background: var(--panel); }
+.details { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.5rem 1.5rem; margin: 0; font-size: 0.88rem; }
+.details dt { color: var(--muted); font-size: 0.78rem; }
+.details dd { margin: 0; font-variant-numeric: tabular-nums; }
+.details ul { margin: 0; padding-left: 1.1rem; }
+.wide { grid-column: 1 / -1; }
+.footnote { font-size: 0.82rem; color: var(--muted); margin-top: 0.75rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Phone: each row becomes a card. */
+@media (max-width: 720px) {
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .table, .table tbody, .table tr, .table td { display: block; width: 100%; box-sizing: border-box; }
+  .table tr { border: 1px solid var(--line); border-radius: 0.5rem; margin-bottom: 0.6rem; padding: 0.4rem 0.6rem; }
+  .table td { border: none; padding: 0.2rem 0; display: flex; justify-content: space-between; gap: 1rem; text-align: right; }
+  .table td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 0.8rem; text-align: left; }
+  .table td[data-label="Provider"] { display: block; text-align: left; }
+  .table td[data-label="Provider"]::before { content: none; }
+  .best td { background: none; }
+  .best { border-color: var(--accent) !important; background: var(--accent-bg); }
+  .table td.action { justify-content: flex-end; }
+  .caption { display: block; width: 100%; }
+  .detailsRow { border-style: dashed !important; }
+  .detailsRow td { display: block; text-align: left; background: none; }
+}

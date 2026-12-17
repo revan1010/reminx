@@ -1,0 +1,18 @@
+.shell { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 1.25rem; align-items: start; }
+.tabs { display: none; }
+.main { min-width: 0; }
+.side { position: sticky; top: 1rem; height: calc(100vh - 2rem); min-height: 28rem; }
+
+@media (max-width: 1000px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .tabs { display: flex; position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); margin: 0 -1rem 0.75rem; padding: 0 1rem; }
+  .tabs button { flex: 1; font: inherit; font-size: 0.95rem; padding: 0.7rem; min-height: 2.9rem; background: none; border: none; border-bottom: 3px solid transparent; color: var(--muted); cursor: pointer; }
+  .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--link); font-weight: 600; }
+  .tabs button:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+  .side { position: static; height: calc(100vh - 9rem); min-height: 24rem; }
+  .shell[data-tab="compare"] .side { display: none; }
+  .shell[data-tab="chat"] .main { display: none; }
+}
+@media (min-width: 1001px) {
+  .tabs[role="tablist"] { display: none; }
+}

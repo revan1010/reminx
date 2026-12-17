@@ -897,3 +897,59 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - **M5 phase 2 is done**: the agent chat is live and public behind the Go API.
 
 **Next:** commit this log (ask). Later: cost check about 2026-12-23 (Railway Usage incl. `agent`; Claude Console); possible prompt rule "copy amounts exactly; never round to a range"; M6 (frontend) needs its own plan. Backup check after 06:30 UTC on 2026-12-18 (`15 tables`, `backup done`).
+
+## 2026-12-17 — M6 plan approved; step 6a-1: web setup, helpers, tests
+
+- `docs/m6-plan.md` written and **approved by the owner** (about 23:00 UTC, 18:00 Eastern) with all 8 recommendations: Next.js static export, Railway service `web`, Railway domain, Markdown chat with a safe renderer, chat history in page memory only, dashboard before chat, fee re-check before go-live (6e-2), no change to the chat limits.
+- `npm install` (owner approved) in `web/`: next 16.5.3, react 19.3.1, decimal.js 10.6.0, react-markdown 10.1.0; dev: vitest 5.1.2, Testing Library, jsdom, eslint 10.17.0 + eslint-config-next 16.5.3. **TypeScript 6.0.3, not 7.1.2**: eslint-config-next accepts only `<6.1`. 488 packages, 0 vulnerabilities. ESLint 10 peer warnings from the Next lint plugins; lint runs correctly.
+- Files: `web/` config (static export for the build; dev-only proxy `/v1/*` → public API), `src/lib/types.ts`, `api.ts` (client, API error format, `Retry-After`), `sse.ts` (chat stream reader), `format.ts` (display rounding with decimal.js, flag and reason text), placeholder page, `README.md`. Fixtures from the public API (free reads, 23:04 UTC; real UUIDs and source hashes replaced). `.claude/launch.json` for the local preview. Next.js `AGENTS.md` writer turned off (`agentRules: false`).
+- Checks: `npm test` → 39 passed; `tsc --noEmit` 0 errors; `eslint .` 0 problems; `next build` → static `out/` (648 KB).
+- Dev proxy works (browser on localhost:3000): `/v1/data-status` 200 (4 jobs ok); `POST /v1/compare` US-MX 100 → 33 direct, 4 routes, 5 banks; US-CA → 404 `unknown_corridor`; `POST /v1/agent/chat` `{}` → 400 `invalid_body` (no model call). The Go CORS code already exposes `Retry-After` and `X-Request-Id`.
+- Not checked yet: SSE streaming through the dev proxy (needs a paid chat call; step 6d).
+
+**Next:** step 6a-2 (dashboard) after owner approval.
+
+## 2026-12-17 — M6 step 6a-2: dashboard (owner approved)
+
+- Files: `web/src/components/` `Dashboard.tsx` (loads corridors, data status and `POST /v1/compare` with routes and banks; the URL query is the single source of the selection, so links can be shared), `Controls.tsx` (corridor by country name, the 9 stored amounts, pay-in and pay-out categories), `FreshnessBadge.tsx` (oldest provider success time in UTC and local time, age; warn when fx or network fees are stale; red warning when a provider job is stale), `QuoteTable.tsx` (rank, provider and method with `payout_service`, they receive, you pay, rate, cost %, speed, flags in plain words; first 10 rows, "Show all"; a details row with fee, provider and reference rate, benchmark, cost in USD, quote time and id), `StatusMessage.tsx` (loading, empty, error with request id and "Try again", 429 with the `Retry-After` seconds); `src/lib/freshness.ts`; page header and footer (no payment buttons; "only compares"; indicative quotes; no cookies). Light and dark colors. Phone: rows become cards, controls in 2 columns.
+- Checks: `npm test` → **57 passed** (new: freshness, URL selection, dashboard states with a fake client, badge); `tsc` 0 errors; `eslint` 0 problems; `next build` → static `out/` (764 KB, API URL in the bundle).
+- Browser check (local dev server, live public API, free reads): US-MX 100 → 33 quotes, best Wise 1,958.71 MXN for 100.00 USD; details row; filter "cash pickup" → 4 quotes, URL `?corridor=US-MX&amount=100&pay_out=cash_pickup`; US-NG → negative cost with the flag "Above official rate"; US-IN 500 from a link; phone size (375 px) without overflow; light and dark; no console warnings.
+- Seen in the data (no change made): Western Union has several rows with the same amounts and the same method text (catalog codes 500–504 with the same `payout_service`). A user cannot tell them apart. Possible later change: group equal rows.
+
+**Next:** step 6b (routes, bank estimates, excluded, notes) after owner approval.
+
+## 2026-12-17 — M6 step 6b: routes, bank estimates, excluded, notes (owner approved)
+
+- New `web/src/components/Estimates.tsx`: route cards (asset, chain, exchange, funding method; "they receive about"; you pay, cost %, rate; "would rank #N among the direct quotes"; the 3 steps buy → send → sell with amounts and fees; flags in plain words; oldest known fee check date; other chains), bank cards (typical amount, min–max range, cost breakdown table typical and range, flags, source note and https links only, `rel="noopener noreferrer nofollow"`), "N … not shown" with counts per reason (quotes, routes, bank options), notes from the API in folded boxes, and a note that explains the cost below zero when a result has `negative_cost` or `parallel_market`. `format.ts`: venue, chain and funding names, fee kind text, check date text.
+- Checks: `npm test` → **67 passed** (new: route and bank cards, no-route reason, excluded counts, unsafe source link dropped, market note); `tsc` 0 errors; `eslint` 0 problems; `next build` → static `out/` (776 KB).
+- Browser check (live public API, free reads): MX 100 → 4 route cards (best USDC on Base → Bitso, about 1,976 MXN, would rank #1) and 5 bank cards; GT 100 → no route, reason shown, 3 banks; NG 1000 → market note, 6 routes, "2 routes not shown" (not enough exchange orders), 4 banks; IN 1000 → market note, 4 routes, 5 banks; DO 1000 → no route, 1 bank, "4 bank options not shown" (USD payout only). Phone size without overflow. Fixtures added: NG, IN, DO at 1000 (real ids replaced).
+- Seen in the data (no change made): in NG the bank estimates show a positive cost (1.5–7 %) while direct quotes show −5 % to −8 %, because bank estimates use the official rate with an estimated markup. This is how the M4c method works.
+
+**Next:** step 6c (history chart) after owner approval.
+
+## 2026-12-17 — M6 step 6c: price history chart (owner approved)
+
+- New `web/src/lib/history.ts` and `web/src/components/HistoryChart.tsx` (own SVG, no chart library). One line per provider for its **best current option** (the first result of that provider in `POST /v1/compare`), from `GET /v1/quotes/history` with `provider` and `variant`, `limit=200`, at most 2 pages: 2 requests per range. Range buttons 24 hours / 7 days. Lines break at gaps over 3 h. Points grouped by UTC hour (providers run at different minutes). Legend with method text, end labels with the last value, crosshair and tooltip on pointer and keyboard (arrow keys) with all series and the sender total, "Show as a table" with one row per hour, a note when stored data starts after the range start. The chart is hidden while a pay-in or pay-out filter is set.
+- Colors: dataviz reference palette slots 1–2 (Wise blue, Western Union orange), validated with the skill's `validate_palette.js`: light and dark pass all checks; light orange is below 3:1 contrast on white → relief by end labels, legend and table view. Fixed slot per provider. `Number()` is used only for pixel positions; all shown values are API strings (axis tick labels are scale marks).
+- Also: "the Philippines" / "the Dominican Republic" in sentences.
+- Checks: `npm test` → **80 passed** (new: picks, points, gaps, hour groups, ticks, color slots, chart requests, legend, table, keyboard tooltip, 7-day request, second page, empty and error states, data start note); `tsc` 0 errors; `eslint` 0 problems; `next build` → static `out/` (844 KB).
+- Browser check (live public API, free reads): US-MX 100 24 h → 2 lines, 24 hourly rows, tooltip "Wise 1,953.88 MXN for 100.00 USD; Western Union 1,948.00 MXN for 101.99 USD"; 7 days → data from 2026-12-16 only (production start), note shown; US-PH 200; phone 375 px (no end labels, legend kept, no overflow); light and dark.
+
+**Next:** step 6d (chat) after owner approval; it needs a small paid check (about $0.005).
+
+## 2026-12-17 — M6 step 6d: chat panel (owner approved, 3 paid questions)
+
+- New: `web/src/lib/chat.ts` (history as plain text: only finished turns, answers cut to 8,000 characters, at most 20 user messages, oldest turns dropped until the body is under 60 KB; tool status and error text in plain words; example questions for the selected corridor and amount), `web/src/lib/selection.ts` (URL selection moved out of the dashboard; shared with the chat), `web/src/components/Chat.tsx` (example questions, tool status, streamed text, final `done.text`, fallback note, Stop, New chat, 20-question limit, Markdown with `react-markdown`, raw HTML skipped, images removed, links `rel="noopener noreferrer nofollow"`, a privacy note, a live region for screen readers), `AppShell.tsx` (chat on the right on wide screens; "Compare" / "Ask" tabs below 1000 px; both stay mounted). `web/scripts/fake-chat-server.py` + preview config `web-fake-chat` for free local chat tests.
+- **Fault found and fixed:** the Next.js dev server gzips the proxied chat stream and holds it until the end (proof: `curl --compressed` through the dev proxy got all events after 5 s; without compression one per second). In the browser the first live answer came only at the end, and the second live question never showed (the agent log shows it finished in 8.45 s). Fix: `compress: false` in the dev config. After the fix the fake stream showed text piece by piece, also for a second question. Production is not affected: the build is static files, and the Railway edge does **not** compress `text/event-stream` (live check: no `content-encoding` on the chat response; it does gzip JSON).
+- Live questions (owner approved), total **$0.0050**: (1) page via dev proxy, "cheapest way to send $200 to Mexico?" → answer in 9.5 s, $0.0018; (2) follow-up "And if my family needs cash pickup?" → agent got the history (`user_messages=2`), 8.45 s, $0.0015, not shown on the page (gzip fault above); (3) `curl --compressed` to the live API, "Is a stablecoin route cheaper than Wise for $200 to Mexico?" (request id `web.6d.q3`) → streamed, uncompressed, 7.68 s, $0.0017.
+- The model often answers with Markdown tables; `react-markdown` alone showed them as raw `|` text (fixed below with `remark-gfm`).
+- Checks: `npm test` → **92 passed** (new: history rules, example questions, streaming with tool status, follow-up history, raw HTML and images removed, errors and retry, fallback, Stop, New chat); `tsc` 0 errors; `eslint` 0 problems; `next build` → static `out/` (976 KB).
+
+**Next:** see the remark-gfm entry below.
+
+## 2026-12-17 — M6 step 6d: Markdown tables in the chat (owner approved)
+
+- `npm install remark-gfm@4.0.1` (owner approved; 0 vulnerabilities). `Chat.tsx` uses it as a remark plugin; raw HTML is still skipped and images removed. Tables render inside a scroll box (`role="region"`, keyboard focusable), so wide tables do not break the chat layout.
+- Checks: `npm test` → **93 passed** (new: table test); `tsc` 0 errors; `eslint` 0 problems; `next build` → static `out/` (904 KB). Fake stream in the browser: the table shows as a real table, no raw `|---|`. No paid calls.
+
+**Next:** step 6e-1 (commit and push of `web/**` and docs; no deploy yet) after owner approval. Before 6e-2 (go-live): owner re-checks the Coinbase and bank fees.
