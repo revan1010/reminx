@@ -44,7 +44,9 @@ type JobStatus struct {
 	// LastDataAt is finished_at of the newest run that stored data: status 'success' or 'partial'.
 	// A partial run stored the data of every source that worked.
 	LastDataAt *time.Time
-	// IssuesRunID is the newest finished run (not 'running'); its errors become the job's issues.
+	// IssuesRunID is the newest finished run (not 'running') when it is 'partial' or 'failed';
+	// its errors become the job's issues. nil when that run is 'success': its errors are
+	// expected rejections (amount limits, disabled methods), not sources that did not report.
 	IssuesRunID *string
 }
 
@@ -90,7 +92,7 @@ func (s *Store) DataStatus(ctx context.Context) ([]JobStatus, error) {
 		         WHERE ok.job_key = j.job_key AND ok.data_origin = 'live' AND ok.status = 'success'),
 		       (SELECT max(d.finished_at) FROM ingestion_runs d
 		         WHERE d.job_key = j.job_key AND d.data_origin = 'live' AND d.status IN ('success','partial')),
-		       (SELECT f.id::text FROM ingestion_runs f
+		       (SELECT CASE WHEN f.status = 'success' THEN NULL ELSE f.id::text END FROM ingestion_runs f
 		         WHERE f.job_key = j.job_key AND f.data_origin = 'live' AND f.status <> 'running'
 		         ORDER BY f.started_at DESC LIMIT 1)
 		  FROM (SELECT DISTINCT job_key FROM ingestion_runs WHERE data_origin = 'live') j

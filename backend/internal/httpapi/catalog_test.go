@@ -105,6 +105,8 @@ func TestDataStatus(t *testing.T) {
 		{"00000000-0000-0000-0000-00000000000a", "fx", "live", "running", at("11:58"), nil},
 		// network-fees: only a running run, no success: stale, finished_at null.
 		{"00000000-0000-0000-0000-000000000005", "network-fees", "live", "running", at("11:59"), nil},
+		// remittance:other: newest finished run is a success with a rejection row: no issues.
+		{"00000000-0000-0000-0000-00000000000b", "remittance:other", "live", "success", at("11:30"), p(at("11:31"))},
 		// A job with fixture runs only: not shown.
 		{"00000000-0000-0000-0000-000000000006", "fixture-only", "fixture", "success", at("11:00"), p(at("11:01"))},
 	}
@@ -124,6 +126,8 @@ func TestDataStatus(t *testing.T) {
 		{runs[4].id, "", "deadline"},
 		// An older fx run: not shown.
 		{runs[3].id, "wise", "old error"},
+		// A success run's rejection (amount limit): not an issue.
+		{runs[9].id, "wise", "amount limit"},
 		{runs[6].id, "western_union", "blocked"},
 	}
 	for _, e := range errs {
@@ -145,8 +149,8 @@ func TestDataStatus(t *testing.T) {
 	if !body.CheckedAt.Equal(fixedNow) || body.StaleAfterHours != 2 {
 		t.Fatalf("header fields: %+v", body)
 	}
-	if len(body.Data) != 4 {
-		t.Fatalf("want 4 live jobs, got %+v", body.Data)
+	if len(body.Data) != 5 {
+		t.Fatalf("want 5 live jobs, got %+v", body.Data)
 	}
 	byJob := map[string]jobStatus{}
 	for _, j := range body.Data {
@@ -158,7 +162,7 @@ func TestDataStatus(t *testing.T) {
 		w.LastSuccessAt == nil || !w.LastSuccessAt.Equal(at("10:02")) {
 		t.Errorf("wise: %+v", w)
 	}
-	if w.LastDataAt == nil || !w.LastDataAt.Equal(at("10:02")) || len(w.Issues) != 0 || w.Issues == nil {
+	if w.LastDataAt == nil || !w.LastDataAt.Equal(at("10:02")) || w.Issues == nil || len(w.Issues) != 0 {
 		t.Errorf("wise data time or issues: %+v", w)
 	}
 	f := byJob["fx"]
@@ -178,6 +182,9 @@ func TestDataStatus(t *testing.T) {
 	u := byJob["remittance:western_union"]
 	if !u.Stale || u.LastDataAt == nil || !u.LastDataAt.Equal(at("08:01")) || len(u.Issues) != 1 || u.Issues[0].Provider != "Western Union" {
 		t.Errorf("western_union: a failed run is not data: %+v", u)
+	}
+	if o := byJob["remittance:other"]; o.Stale || o.Issues == nil || len(o.Issues) != 0 {
+		t.Errorf("a success run's rejections are not issues: %+v", o)
 	}
 	n := byJob["network-fees"]
 	if !n.Stale || n.LastSuccessAt != nil || n.LastDataAt != nil || n.LastRun.FinishedAt != nil || n.LastRun.Status != "running" || n.Issues == nil || len(n.Issues) != 0 {

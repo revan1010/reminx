@@ -83,8 +83,9 @@ paths:
       description: >
         A job is stale when no run stored data in the last 2 hours. A partial run stored the data
         of every source that worked, so it counts as data (`last_data_at`), but not as a success
-        (`last_success_at`). `issues` lists the errors of the newest finished run: the sources that
-        did not report all their data. `issues` is null when the issues could not be read.
+        (`last_success_at`). `issues` lists the errors of the newest finished run when that run is
+        partial or failed: the sources that did not report all their data. After a success run it is
+        empty (its errors are expected rejections, such as amount limits). `issues` is null when the issues could not be read.
       responses:
         "200":
           description: Status per job.
