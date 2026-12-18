@@ -16,7 +16,17 @@ export interface JobStatus {
   job: string;
   last_run: { id: string; status: string; started_at: string; finished_at: string | null } | null;
   last_success_at: string | null;
+  // Newest run that stored data (success or partial). Optional: older API versions do not send it.
+  last_data_at?: string | null;
   stale: boolean;
+  // Errors of the newest finished run: sources that did not report all their data.
+  // null when the API could not read them; absent from older API versions.
+  issues?: JobIssue[] | null;
+}
+
+export interface JobIssue {
+  provider: string;
+  message: string;
 }
 
 export interface DataStatus {

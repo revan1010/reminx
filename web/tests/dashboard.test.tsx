@@ -139,6 +139,22 @@ describe("FreshnessBadge", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Warning: some quotes are old.");
     expect(screen.getByRole("status")).toHaveTextContent("Not updated in the last 2 hours: Wise quotes.");
   });
+  it("lists sources that did not report and keeps the data time", () => {
+    const s: DataStatus = { checked_at: "x", stale_after_hours: 2, data: [
+      { job: "remittance:wise", last_run: null, last_success_at: "2026-12-17T23:02:00Z", stale: false },
+      { job: "fx", last_run: null, last_success_at: null, last_data_at: "2026-12-17T22:11:00Z", stale: false,
+        issues: [{ provider: "Quidax", message: "quidax_tickers: no usdcusdt buy price" }, { provider: "", message: "deadline" }] },
+    ] };
+    render(<FreshnessBadge status={s} error={false} now={new Date("2026-12-17T23:14:00Z")} />);
+    const badge = screen.getByRole("status");
+    expect(badge).toHaveTextContent("Quotes updated at 23:02 UTC");
+    expect(badge).not.toHaveTextContent("Warning: some quotes are old.");
+    expect(badge).not.toHaveTextContent("Not updated");
+    expect(badge).toHaveTextContent(
+      "Some sources did not report in the last update: Quidax, reference exchange rates and exchange prices. Data from the other sources is up to date.",
+    );
+    expect(badge).toHaveTextContent("Quidax: quidax_tickers: no usdcusdt buy price");
+  });
   it("says when the status check failed", () => {
     render(<FreshnessBadge status={null} error />);
     expect(screen.getByRole("status")).toHaveTextContent("Data freshness is unknown");

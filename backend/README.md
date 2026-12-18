@@ -13,7 +13,7 @@ Read-only HTTP API over the Reminx database. M3. Live on Railway: `https://api-p
 | `GET /readyz` | The database answers (2 s timeout). |
 | `GET /v1/providers` | All providers. |
 | `GET /v1/corridors` | All corridors. |
-| `GET /v1/data-status` | Newest run, last success and `stale` per job. |
+| `GET /v1/data-status` | Newest run, last success, last data (success or partial), `stale` and `issues` per job. |
 | `GET /v1/quotes?corridor=US-IN` | The latest quote per provider, amount and variant (last 7 days). |
 | `GET /v1/quotes/history?corridor=US-IN&amount=100` | Quotes in a time range (default 24 hours, maximum 31 days), newest first. |
 | `POST /v1/compare` | Ranked comparison for one corridor and amount (M4). JSON body, for example `{"corridor":"US-IN","amount":"100"}`. See below. |

@@ -95,8 +95,14 @@ func TestDataStatus(t *testing.T) {
 		{"00000000-0000-0000-0000-000000000002", "remittance:wise", "live", "failed", at("11:00"), p(at("11:01"))},
 		// A newer fixture run must not count.
 		{"00000000-0000-0000-0000-000000000003", "remittance:wise", "fixture", "success", at("11:30"), p(at("11:31"))},
-		// fx: last success at 08:01, 3h59m ago: stale.
+		// fx: last success at 08:01, then a partial run at 11:06 that stored data: not stale.
 		{"00000000-0000-0000-0000-000000000004", "fx", "live", "success", at("08:00"), p(at("08:01"))},
+		{"00000000-0000-0000-0000-000000000007", "fx", "live", "partial", at("11:05"), p(at("11:06"))},
+		// western_union: success at 08:01, then a failed run: a failed run stored nothing, so stale.
+		{"00000000-0000-0000-0000-000000000008", "remittance:western_union", "live", "success", at("08:00"), p(at("08:01"))},
+		{"00000000-0000-0000-0000-000000000009", "remittance:western_union", "live", "failed", at("11:00"), p(at("11:01"))},
+		// fx: a newer run still running; issues come from the newest finished run (11:06).
+		{"00000000-0000-0000-0000-00000000000a", "fx", "live", "running", at("11:58"), nil},
 		// network-fees: only a running run, no success: stale, finished_at null.
 		{"00000000-0000-0000-0000-000000000005", "network-fees", "live", "running", at("11:59"), nil},
 		// A job with fixture runs only: not shown.
@@ -110,6 +116,27 @@ func TestDataStatus(t *testing.T) {
 		}
 	}
 
+	errs := []struct{ run, slug, msg string }{
+		// fx partial run: a known provider (display name), a duplicate, an unknown slug, no slug.
+		{runs[4].id, "wise", "no buy price"},
+		{runs[4].id, "wise", "no buy price"},
+		{runs[4].id, "some_exchange", "HTTP 503"},
+		{runs[4].id, "", "deadline"},
+		// An older fx run: not shown.
+		{runs[3].id, "wise", "old error"},
+		{runs[6].id, "western_union", "blocked"},
+	}
+	for _, e := range errs {
+		var slug any
+		if e.slug != "" {
+			slug = e.slug
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO ingestion_errors (run_id, provider_slug, error_category, safe_message)
+			VALUES ($1, $2, 'provider_error', $3)`, e.run, slug, e.msg); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	rec := do(t, h, "GET", "/v1/data-status", nil)
 	if rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
@@ -118,8 +145,8 @@ func TestDataStatus(t *testing.T) {
 	if !body.CheckedAt.Equal(fixedNow) || body.StaleAfterHours != 2 {
 		t.Fatalf("header fields: %+v", body)
 	}
-	if len(body.Data) != 3 {
-		t.Fatalf("want 3 live jobs, got %+v", body.Data)
+	if len(body.Data) != 4 {
+		t.Fatalf("want 4 live jobs, got %+v", body.Data)
 	}
 	byJob := map[string]jobStatus{}
 	for _, j := range body.Data {
@@ -131,15 +158,62 @@ func TestDataStatus(t *testing.T) {
 		w.LastSuccessAt == nil || !w.LastSuccessAt.Equal(at("10:02")) {
 		t.Errorf("wise: %+v", w)
 	}
-	if f := byJob["fx"]; !f.Stale || f.LastRun.Status != "success" {
-		t.Errorf("fx: %+v", f)
+	if w.LastDataAt == nil || !w.LastDataAt.Equal(at("10:02")) || len(w.Issues) != 0 || w.Issues == nil {
+		t.Errorf("wise data time or issues: %+v", w)
+	}
+	f := byJob["fx"]
+	if f.Stale || f.LastRun.Status != "running" || f.LastSuccessAt == nil || !f.LastSuccessAt.Equal(at("08:01")) ||
+		f.LastDataAt == nil || !f.LastDataAt.Equal(at("11:06")) {
+		t.Errorf("fx: a partial run must count as data: %+v", f)
+	}
+	wantIssues := []jobIssue{{"Wise", "no buy price"}, {"some_exchange", "HTTP 503"}, {"", "deadline"}}
+	if len(f.Issues) != len(wantIssues) {
+		t.Fatalf("fx issues: %+v", f.Issues)
+	}
+	for i := range wantIssues {
+		if f.Issues[i] != wantIssues[i] {
+			t.Errorf("fx issue %d: %+v, want %+v", i, f.Issues[i], wantIssues[i])
+		}
+	}
+	u := byJob["remittance:western_union"]
+	if !u.Stale || u.LastDataAt == nil || !u.LastDataAt.Equal(at("08:01")) || len(u.Issues) != 1 || u.Issues[0].Provider != "Western Union" {
+		t.Errorf("western_union: a failed run is not data: %+v", u)
 	}
 	n := byJob["network-fees"]
-	if !n.Stale || n.LastSuccessAt != nil || n.LastRun.FinishedAt != nil || n.LastRun.Status != "running" {
+	if !n.Stale || n.LastSuccessAt != nil || n.LastDataAt != nil || n.LastRun.FinishedAt != nil || n.LastRun.Status != "running" || n.Issues == nil || len(n.Issues) != 0 {
 		t.Errorf("network-fees: %+v", n)
 	}
 	if _, ok := byJob["fixture-only"]; ok {
 		t.Error("fixture-only job must not be shown")
+	}
+}
+
+// issuesDenied reads job status from the real store but fails to read issues,
+// as production does before the GRANT on ingestion_errors.
+type issuesDenied struct{ *store.Store }
+
+func (issuesDenied) RunIssues(context.Context, []string) ([]store.JobIssue, error) {
+	return nil, errors.New("permission denied for table ingestion_errors")
+}
+
+func TestDataStatusIssuesUnreadable(t *testing.T) {
+	pool, _ := realAPI(t)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `INSERT INTO ingestion_runs (id, job_key, data_origin, status, started_at, finished_at, code_version)
+		VALUES ('00000000-0000-0000-0000-000000000001', 'fx', 'live', 'partial', now(), now(), 'test')`); err != nil {
+		t.Fatal(err)
+	}
+	h := New(Deps{DB: pool, Store: issuesDenied{store.New(pool)}, Log: quietLog(), Now: func() time.Time { return fixedNow }})
+	rec := do(t, h, "GET", "/v1/data-status", nil)
+	if rec.Code != 200 {
+		t.Fatalf("status must still work: %d %s", rec.Code, rec.Body.String())
+	}
+	var raw struct {
+		Data []map[string]json.RawMessage `json:"data"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &raw)
+	if len(raw.Data) != 1 || string(raw.Data[0]["issues"]) != "null" {
+		t.Fatalf("issues must be null when unreadable: %s", rec.Body.String())
 	}
 }
 
@@ -162,6 +236,9 @@ type fakeReader struct{ err error }
 func (f fakeReader) ListProviders(context.Context) ([]store.Provider, error) { return nil, f.err }
 func (f fakeReader) ListCorridors(context.Context) ([]store.Corridor, error) { return nil, f.err }
 func (f fakeReader) DataStatus(context.Context) ([]store.JobStatus, error)   { return nil, f.err }
+func (f fakeReader) RunIssues(context.Context, []string) ([]store.JobIssue, error) {
+	return nil, f.err
+}
 func (f fakeReader) QuoteHistory(context.Context, store.HistoryFilter) ([]store.Quote, error) {
 	return nil, f.err
 }

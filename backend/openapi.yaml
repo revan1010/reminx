@@ -79,8 +79,12 @@ paths:
 
   /v1/data-status:
     get:
-      summary: The newest live run and last success per ingestion job.
-      description: A job is stale when it has no successful run in the last 2 hours. A partial run is not a success.
+      summary: The newest live run, last success, last data and issues per ingestion job.
+      description: >
+        A job is stale when no run stored data in the last 2 hours. A partial run stored the data
+        of every source that worked, so it counts as data (`last_data_at`), but not as a success
+        (`last_success_at`). `issues` lists the errors of the newest finished run: the sources that
+        did not report all their data. `issues` is null when the issues could not be read.
       responses:
         "200":
           description: Status per job.
@@ -333,7 +337,7 @@ components:
           type: array
           items:
             type: object
-            required: [job, last_run, last_success_at, stale]
+            required: [job, last_run, last_success_at, last_data_at, stale, issues]
             properties:
               job: { type: string }
               last_run:
@@ -345,7 +349,17 @@ components:
                   started_at: { type: string, format: date-time }
                   finished_at: { type: [string, "null"], format: date-time }
               last_success_at: { type: [string, "null"], format: date-time }
+              last_data_at: { type: [string, "null"], format: date-time, description: "Newest run with status success or partial." }
               stale: { type: boolean }
+              issues:
+                type: [array, "null"]
+                maxItems: 10
+                items:
+                  type: object
+                  required: [provider, message]
+                  properties:
+                    provider: { type: string, description: "Provider display name, else its slug, else empty." }
+                    message: { type: string }
     QuotePage:
       type: object
       required: [checked_at, stale_after_hours, data, next_cursor]

@@ -1,6 +1,6 @@
 "use client";
 import type { DataStatus } from "@/lib/types";
-import { freshnessOf, jobText } from "@/lib/freshness";
+import { freshnessOf, jobText, type FreshnessIssue } from "@/lib/freshness";
 import { formatAge, formatLocalTime, formatUtcTime } from "@/lib/format";
 import styles from "./FreshnessBadge.module.css";
 
@@ -44,7 +44,26 @@ export function FreshnessBadge({ status, error, now }: Props) {
           Quotes updated at {time}. Reminx checks providers every hour.
         </p>
         {f.staleJobs.length > 0 && <p>Not updated in the last {status.stale_after_hours} hours: {stale}.</p>}
+        {f.issues.length > 0 && (
+          <details className={styles.issues}>
+            <summary>
+              Some sources did not report in the last update: {issueSources(f.issues)}. Data from the other sources is up to date.
+            </summary>
+            <ul>
+              {f.issues.map((i, n) => (
+                <li key={n}>
+                  <strong>{i.provider || jobText(i.job)}</strong>: {i.message}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </div>
     </div>
   );
+}
+
+// The sources once each, in order: "Quidax, Bitso".
+function issueSources(issues: FreshnessIssue[]): string {
+  return [...new Set(issues.map((i) => i.provider || jobText(i.job)))].join(", ");
 }

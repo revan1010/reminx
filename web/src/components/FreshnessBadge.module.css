@@ -8,3 +8,6 @@
 .stale { border-color: var(--bad); background: var(--bad-bg); }
 .stale .dot { background: var(--bad); }
 .unknown, .loading { color: var(--muted); }
+.issues { margin-top: 0.25rem; }
+.issues summary { cursor: pointer; }
+.issues ul { margin: 0.3rem 0 0; padding-left: 1.2rem; color: var(--muted); }

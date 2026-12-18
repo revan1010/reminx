@@ -59,7 +59,11 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "get_data_status",
-        "description": "Freshness of each data job: last success time and whether the data is stale (older than 2 hours).",
+        "description": (
+            "Freshness of each data job: last data time (a partial run counts: it stored the data of every "
+            "source that worked), whether the data is stale (older than 2 hours), and issues: the sources "
+            "that did not report all their data in the newest run."
+        ),
         "strict": True,
         "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
     },
@@ -272,8 +276,13 @@ def trim_data_status(raw: dict[str, Any]) -> dict[str, Any]:
             {
                 "job": j["job"],
                 "last_success_at": j["last_success_at"],
+                "last_data_at": j.get("last_data_at", j["last_success_at"]),
                 "stale": j["stale"],
                 "last_run_status": (j.get("last_run") or {}).get("status"),
+                # None: the API could not read them (or is an older version).
+                "issues": None
+                if j.get("issues") is None
+                else [{"provider": i["provider"], "message": i["message"][:200]} for i in j["issues"][:10]],
             }
             for j in raw["data"]
         ],

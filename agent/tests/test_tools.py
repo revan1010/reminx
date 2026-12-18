@@ -114,7 +114,8 @@ def test_trim_data_status_and_corridors():
     ds = tools.trim_data_status({"checked_at": "t", "stale_after_hours": 2, "data": [
         {"job": "fx", "last_run": {"id": "x", "status": "success"}, "last_success_at": "s", "stale": True},
         {"job": "wise", "last_run": None, "last_success_at": None, "stale": True}]})
-    assert ds["jobs"][0] == {"job": "fx", "last_success_at": "s", "stale": True, "last_run_status": "success"}
+    assert ds["jobs"][0] == {"job": "fx", "last_success_at": "s", "last_data_at": "s", "stale": True,
+                             "last_run_status": "success", "issues": None}
     assert ds["jobs"][1]["last_run_status"] is None
     c = tools.trim_corridors({"data": [{"code": "US-MX", "source_country": "US", "destination_country": "MX",
                                         "source_currency": "USD", "destination_currency": "MXN"}]})
@@ -150,6 +151,16 @@ def test_bad_input_never_calls_the_api(name, args, msg):
 
 # ---- HTTP calls ------------------------------------------------------------
 
+
+
+def test_trim_data_status_partial_run_and_issues():
+    ds = tools.trim_data_status({"checked_at": "t", "stale_after_hours": 2, "data": [
+        {"job": "fx", "last_run": {"id": "x", "status": "partial"}, "last_success_at": "old",
+         "last_data_at": "new", "stale": False,
+         "issues": [{"provider": "Quidax", "message": "m" * 300}] + [{"provider": "P", "message": "x"}] * 12}]})
+    j = ds["jobs"][0]
+    assert j["last_data_at"] == "new" and j["last_success_at"] == "old" and j["stale"] is False
+    assert len(j["issues"]) == 10 and j["issues"][0] == {"provider": "Quidax", "message": "m" * 200}
 
 def test_compare_request_body_defaults():
     api = FakeAPI(lambda req: json_response(compare_response()))

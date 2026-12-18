@@ -23,6 +23,7 @@ type Reader interface {
 	ListProviders(ctx context.Context) ([]store.Provider, error)
 	ListCorridors(ctx context.Context) ([]store.Corridor, error)
 	DataStatus(ctx context.Context) ([]store.JobStatus, error)
+	RunIssues(ctx context.Context, runIDs []string) ([]store.JobIssue, error)
 	LatestQuotes(ctx context.Context, f store.LatestFilter) ([]store.Quote, error)
 	QuoteHistory(ctx context.Context, f store.HistoryFilter) ([]store.Quote, error)
 	CompareQuotes(ctx context.Context, f store.CompareFilter) ([]store.Quote, error)
@@ -78,11 +79,26 @@ type lastRun struct {
 	FinishedAt *time.Time `json:"finished_at"`
 }
 
+// maxIssuesPerJob caps the issues shown for one job (after duplicates are removed).
+const maxIssuesPerJob = 10
+
+type jobIssue struct {
+	Provider string `json:"provider"`
+	Message  string `json:"message"`
+}
+
 type jobStatus struct {
 	Job           string     `json:"job"`
 	LastRun       lastRun    `json:"last_run"`
 	LastSuccessAt *time.Time `json:"last_success_at"`
-	Stale         bool       `json:"stale"`
+	// LastDataAt: the newest run that stored data ('success' or 'partial').
+	LastDataAt *time.Time `json:"last_data_at"`
+	// Stale: no data stored in the stale window. A partial run counts: one failed
+	// source does not make the data of the other sources old.
+	Stale bool `json:"stale"`
+	// Issues of the newest finished run: sources that did not report all their data.
+	// null when the issues could not be read.
+	Issues []jobIssue `json:"issues"`
 }
 
 type dataStatusBody struct {
@@ -99,10 +115,11 @@ func (a *api) dataStatus(w http.ResponseWriter, r *http.Request) {
 		a.dbError(w, r, err)
 		return
 	}
+	issues := a.runIssues(ctx, r, rows)
 	now := a.now().UTC()
 	out := dataStatusBody{CheckedAt: now, StaleAfterHours: staleAfter.Hours(), Data: []jobStatus{}}
 	for _, j := range rows {
-		out.Data = append(out.Data, jobStatus{
+		js := jobStatus{
 			Job: j.JobKey,
 			LastRun: lastRun{
 				ID:         j.LastRunID,
@@ -111,11 +128,47 @@ func (a *api) dataStatus(w http.ResponseWriter, r *http.Request) {
 				FinishedAt: utcPtr(j.LastFinishedAt),
 			},
 			LastSuccessAt: utcPtr(j.LastSuccessAt),
-			// No success yet, or the last success is too old: stale.
-			Stale: j.LastSuccessAt == nil || now.Sub(*j.LastSuccessAt) > staleAfter,
-		})
+			LastDataAt:    utcPtr(j.LastDataAt),
+			// No data yet, or the newest data is too old: stale.
+			Stale: j.LastDataAt == nil || now.Sub(*j.LastDataAt) > staleAfter,
+		}
+		if issues != nil {
+			js.Issues = []jobIssue{}
+			if j.IssuesRunID != nil {
+				js.Issues = nonNil(issues[*j.IssuesRunID])
+			}
+		}
+		out.Data = append(out.Data, js)
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// runIssues reads the errors of each job's newest finished run, by run id, without duplicates.
+// It returns nil when the read fails (for example no SELECT on ingestion_errors), so the
+// status page still works; the failure is logged.
+func (a *api) runIssues(ctx context.Context, r *http.Request, rows []store.JobStatus) map[string][]jobIssue {
+	ids := []string{}
+	for _, j := range rows {
+		if j.IssuesRunID != nil {
+			ids = append(ids, *j.IssuesRunID)
+		}
+	}
+	list, err := a.db.RunIssues(ctx, ids)
+	if err != nil {
+		a.log.Warn("run issues not read", "request_id", requestIDFrom(r.Context()), "error", err.Error())
+		return nil
+	}
+	out := map[string][]jobIssue{}
+	seen := map[[3]string]bool{}
+	for _, i := range list {
+		k := [3]string{i.RunID, i.Provider, i.Message}
+		if seen[k] || len(out[i.RunID]) >= maxIssuesPerJob {
+			continue
+		}
+		seen[k] = true
+		out[i.RunID] = append(out[i.RunID], jobIssue{Provider: i.Provider, Message: i.Message})
+	}
+	return out
 }
 
 func utcPtr(t *time.Time) *time.Time {

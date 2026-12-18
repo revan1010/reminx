@@ -41,6 +41,18 @@ type JobStatus struct {
 	LastStartedAt  time.Time
 	LastFinishedAt *time.Time
 	LastSuccessAt  *time.Time // finished_at of the newest run with status 'success'
+	// LastDataAt is finished_at of the newest run that stored data: status 'success' or 'partial'.
+	// A partial run stored the data of every source that worked.
+	LastDataAt *time.Time
+	// IssuesRunID is the newest finished run (not 'running'); its errors become the job's issues.
+	IssuesRunID *string
+}
+
+// JobIssue is one error of a job's newest finished run: a source that did not report all its data.
+type JobIssue struct {
+	RunID    string
+	Provider string // providers.display_name, else the slug, else ""
+	Message  string // ingestion_errors.safe_message: no secrets, no raw payloads
 }
 
 func (s *Store) ListProviders(ctx context.Context) ([]Provider, error) {
@@ -75,7 +87,12 @@ func (s *Store) DataStatus(ctx context.Context) ([]JobStatus, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT j.job_key, last.id::text, last.status, last.started_at, last.finished_at,
 		       (SELECT max(ok.finished_at) FROM ingestion_runs ok
-		         WHERE ok.job_key = j.job_key AND ok.data_origin = 'live' AND ok.status = 'success')
+		         WHERE ok.job_key = j.job_key AND ok.data_origin = 'live' AND ok.status = 'success'),
+		       (SELECT max(d.finished_at) FROM ingestion_runs d
+		         WHERE d.job_key = j.job_key AND d.data_origin = 'live' AND d.status IN ('success','partial')),
+		       (SELECT f.id::text FROM ingestion_runs f
+		         WHERE f.job_key = j.job_key AND f.data_origin = 'live' AND f.status <> 'running'
+		         ORDER BY f.started_at DESC LIMIT 1)
 		  FROM (SELECT DISTINCT job_key FROM ingestion_runs WHERE data_origin = 'live') j
 		 CROSS JOIN LATERAL (
 		       SELECT id, status, started_at, finished_at FROM ingestion_runs r
@@ -87,8 +104,31 @@ func (s *Store) DataStatus(ctx context.Context) ([]JobStatus, error) {
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (JobStatus, error) {
 		var j JobStatus
-		err := r.Scan(&j.JobKey, &j.LastRunID, &j.LastRunStatus, &j.LastStartedAt, &j.LastFinishedAt, &j.LastSuccessAt)
+		err := r.Scan(&j.JobKey, &j.LastRunID, &j.LastRunStatus, &j.LastStartedAt, &j.LastFinishedAt, &j.LastSuccessAt,
+			&j.LastDataAt, &j.IssuesRunID)
 		return j, err
+	})
+}
+
+// RunIssues returns the errors of the given runs, at most 200, oldest first in each run.
+// Needs SELECT on ingestion_errors and providers.
+func (s *Store) RunIssues(ctx context.Context, runIDs []string) ([]JobIssue, error) {
+	if len(runIDs) == 0 {
+		return nil, nil
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT e.run_id::text, COALESCE(p.display_name, e.provider_slug, ''), e.safe_message
+		  FROM ingestion_errors e LEFT JOIN providers p ON p.slug = e.provider_slug
+		 WHERE e.run_id = ANY($1::uuid[])
+		 ORDER BY e.run_id, e.id
+		 LIMIT 200`, runIDs)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (JobIssue, error) {
+		var i JobIssue
+		err := r.Scan(&i.RunID, &i.Provider, &i.Message)
+		return i, err
 	})
 }
 
