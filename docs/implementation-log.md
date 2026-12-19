@@ -999,3 +999,14 @@ Not comparable row by row: Wise is sender-total basis, WU is principal basis.
 - Live `/v1/data-status` at 22:42:54 UTC: `fx` partial, not stale, issues [Quidax]; `network-fees`, `remittance:western_union`, `remittance:wise` success, not stale, no issues.
 - Not checked: the dashboard page in a browser (API response only; the badge text is covered by tests), and the Railway deploy status of `web` and `agent` after the pushes.
 - The Quidax warning stays while its USDC/USDT book is empty, and goes away by itself at the first fx run with a buy price there.
+
+## 2026-12-19 — Stablecoin route history endpoint and UI redesign (owner approved)
+
+- Commit `e1f1026` (backend, web, `docs/ui-redesign/`); secret scan clean. Pushed at 03:38:57 UTC (22:38 Eastern on 2026-12-18).
+  - API: `GET /v1/routes/history?corridor=&amount=&from=&to=` replays the route engine for each UTC hour (last observation in the hour, partial hours included) from stored live bids, gas fees and reference rates. Default range: last 24 h; at most 7 days. Each point has `route_id`, `as_of`, `recipient_amount`, `sender_total`; chain alternatives keep their own `route_id`. Stablecoin bids are not carried forward across hours with no data. `openapi.yaml` and `backend/README.md` updated.
+  - The history is calculated at request time, so it updates each hour with the existing ingestion crons. No new schedule, service or table. No GRANT: the endpoint reads only tables that `reminx_api` already reads for routes.
+  - Web: route history in the chart, redesigned dashboard, quote table, chat and controls; appearance picker, corridor map and logo mark. `REMINX_HISTORY_PROXY` is a dev-server option only.
+- Checks before the push: Go `go vet` and `go test ./...` all pass; web `npm test` → **102 passed**, `eslint` 0 problems, `next build` OK.
+- Deployments: `api` `416c74e7` SUCCESS and `web` `aff1ecce` SUCCESS at 03:39 UTC (22:39 Eastern). Other services not rebuilt; no cron run started.
+- Live checks (free): `/readyz` 200. `/v1/routes/history` US-MX amount 100 → MXN, 240 points over 24 hours, newest point in the current hour; US-IN → INR, 96 points over 24 hours. CORS header for the web origin; none for another origin. Range over 7 days → 400. Web `/` 200; the live JS calls `/v1/routes/history`.
+- Not checked: the live page in a browser (curl only). No paid chat calls.
