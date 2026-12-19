@@ -4,7 +4,7 @@
 .estimated { font-size: 0.75rem; font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 0.7rem; background: var(--warn-bg); border: 1px solid var(--warn); }
 .intro { margin: 0 0 0.75rem; color: var(--muted); font-size: 0.9rem; max-width: 50rem; }
 .empty { border: 1px dashed var(--line-strong); border-radius: 0.5rem; padding: 0.75rem 1rem; margin: 0; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: 0.75rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: 0.75rem; }
 .card { border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.8rem 1rem; background: var(--bg); display: flex; flex-direction: column; gap: 0.3rem; }
 .card p { margin: 0; }
 .method { color: var(--muted); font-size: 0.85rem; }
@@ -28,3 +28,7 @@
 .marketNote { border-left: 4px solid var(--warn); background: var(--warn-bg); padding: 0.6rem 0.9rem; border-radius: 0.3rem; font-size: 0.9rem; margin: 0.75rem 0; }
 .marketNote p { margin: 0; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.card {container-type:inline-size}
+@container (max-width: 21rem) {
+  .breakdown .num {white-space:normal}
+}

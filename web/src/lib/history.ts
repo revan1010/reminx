@@ -1,8 +1,8 @@
 // History chart data. Pure functions, no network.
 // Values stay API decimal strings for display. Number() is used only to place
 // points on the screen (pixel positions), never for a shown money value.
-import type { CompareResult, Quote } from "./types";
-import { categoryText } from "./format";
+import type { CompareResult, Quote, Route, RouteHistory } from "./types";
+import { categoryText, chainName, methodText, venueName } from "./format";
 
 export type Range = "24h" | "7d";
 export const RANGE_HOURS: Record<Range, number> = { "24h": 24, "7d": 168 };
@@ -10,27 +10,29 @@ export const RANGE_HOURS: Record<Range, number> = { "24h": 24, "7d": 168 };
 // A gap longer than this breaks the line (missed runs).
 export const GAP_MS = 3 * 60 * 60 * 1000;
 
-export interface Pick {
-  provider: string;
-  name: string;
-  variant: string;
-  method: string;
-}
+export type Pick = { id: string; name: string } & (
+  | { provider: string; variant: string }
+  | { route: Route }
+);
 
-// The best current option of each provider: its first (highest-ranked) result.
-export function picksFrom(results: CompareResult[]): Pick[] {
-  const seen = new Map<string, Pick>();
-  for (const r of results) {
-    const q = r.quote;
-    if (seen.has(q.provider)) continue;
-    seen.set(q.provider, {
-      provider: q.provider,
-      name: q.provider_name,
-      variant: q.variant,
-      method: `${categoryText(q.pay_in?.category)} → ${categoryText(q.pay_out?.category)}`,
-    });
-  }
-  return [...seen.values()];
+// Keep the table order, including different payment methods from one provider.
+export function picksFrom(rows: (CompareResult | Route)[]): Pick[] {
+  return rows.slice(0, 3).map((row, i) => {
+    if ("route_id" in row) {
+      const funding = row.funding_method === "ach" ? "ACH" : "Card";
+      return {
+        id: row.route_id, route: row,
+        name: `${i + 1}. ${row.asset} · ${chainName(row.chain)} · ${funding} · ${venueName(row.offramp)}`,
+      };
+    }
+    const q = row.quote;
+    const method = q.provider === "wise" ? methodText(q.pay_in?.code) : categoryText(q.pay_in?.category);
+    const delivery = q.payout_service || categoryText(q.pay_out?.category);
+    return {
+      id: `${q.provider}:${q.variant}`, provider: q.provider, variant: q.variant,
+      name: `${i + 1}. ${q.provider_name} · ${method} → ${delivery}`,
+    };
+  });
 }
 
 export interface Point {
@@ -40,14 +42,21 @@ export interface Point {
   sender: string | null; // sender_total
   sendCurrency: string;
   receiveCurrency: string;
-  quoteId: number;
 }
 
 export interface Series {
-  provider: string;
+  id: string;
   name: string;
-  method: string;
+  estimate?: boolean;
+  currentOnly?: boolean;
   points: Point[]; // oldest first
+}
+
+export function routePoints(history: RouteHistory, route: Route): Point[] {
+  return history.data.filter(p => p.route_id === route.route_id).map(p => ({
+    t: Date.parse(p.as_of), value: p.recipient_amount, y: Number(p.recipient_amount),
+    sender: p.sender_total, sendCurrency: "USD", receiveCurrency: history.currency,
+  }));
 }
 
 // Quotes (newest first from the API) → points, oldest first. Drops rows without
@@ -65,19 +74,19 @@ export function pointsFrom(quotes: Quote[]): Point[] {
       sender: q.sender_total,
       sendCurrency: q.send_currency,
       receiveCurrency: q.receive_currency,
-      quoteId: q.id,
     });
   }
   return [...byTime.values()].sort((a, b) => a.t - b.t);
 }
 
-// Splits points where the time gap is longer than GAP_MS.
-export function segments(points: Point[], gap = GAP_MS): Point[][] {
+// Replayed observations are at UTC hour ends, except the last partial hour.
+// Break even a single missing replay hour, regardless of that partial cutoff.
+export function segments(points: Point[], gap = GAP_MS, hourly = false): Point[][] {
   const out: Point[][] = [];
   let cur: Point[] = [];
   for (const p of points) {
     const last = cur.at(-1);
-    if (last && p.t - last.t > gap) {
+    if (last && (hourly ? Math.floor(p.t / HOUR_MS) - Math.floor(last.t / HOUR_MS) > 1 : p.t - last.t > gap)) {
       out.push(cur);
       cur = [];
     }
@@ -113,12 +122,6 @@ export function nearest(points: Point[], t: number, maxMs: number): Point | null
   return best && Math.abs(best.t - t) <= maxMs ? best : null;
 }
 
-// Fixed color slot per provider, so a filter never repaints a series.
-const SLOT: Record<string, number> = { wise: 1, western_union: 2 };
-export function seriesSlot(provider: string, index: number): number {
-  return SLOT[provider] ?? Math.min(3 + index, 8);
-}
-
 export const HOUR_MS = 3600_000;
 
 // Groups each series by UTC hour (providers run once an hour, at different
@@ -134,7 +137,7 @@ export function hourBuckets(series: Series[]): { hours: number[]; at: (s: Series
       if (!old || p.t > old.t) m.set(h, p);
       hours.add(h);
     }
-    maps.set(s.provider, m);
+    maps.set(s.id, m);
   }
-  return { hours: [...hours].sort((a, b) => a - b), at: (s, h) => maps.get(s.provider)?.get(h) };
+  return { hours: [...hours].sort((a, b) => a - b), at: (s, h) => maps.get(s.id)?.get(h) };
 }

@@ -17,6 +17,7 @@ function fakeClient(compare: (req: CompareRequest) => Promise<CompareResponse>):
   const calls: CompareRequest[] = [];
   return {
     calls,
+    routeHistory: async () => { throw new Error("unavailable"); },
     corridors: async () => corridors,
     dataStatus: async () => status,
     compare: (req: CompareRequest) => { calls.push(req); return compare(req); },
@@ -44,17 +45,32 @@ describe("Dashboard", () => {
     expect(screen.getByRole("status", { name: /loading quotes/i })).toBeInTheDocument();
     expect(await screen.findByText(/Best direct quote:/)).toHaveTextContent("Wise — they receive 1,958.78 MXN when you pay 100.00 USD. 33 quotes compared.");
     const rows = within(screen.getByRole("table", { name: /Direct quotes/ })).getAllByRole("row");
-    expect(rows).toHaveLength(1 + 10); // header + first 10
-    expect(within(rows[1]!).getByText("1,958.78 MXN")).toBeInTheDocument();
-    expect(within(rows[1]!).getByText("1.64%")).toBeInTheDocument();
+    expect(rows).toHaveLength(1 + 5); // header + first five routes
+    expect(within(rows[1]!).getByText("1,976.76 MXN")).toBeInTheDocument();
+    expect(within(rows[2]!).getByText("1,958.78 MXN")).toBeInTheDocument();
+    expect(within(rows[2]!).getByText("1.64%")).toBeInTheDocument();
     expect(client.calls[0]).toEqual({ corridor: "US-MX", amount: "100", include_routes: true, include_banks: true });
     expect(screen.getByRole("heading", { name: "Send $100 to Mexico" })).toBeInTheDocument();
   });
 
+  it("previews alternate payouts without carrying over fees and switches to direct steps", async () => {
+    render(<Dashboard client={fakeClient(async () => compareMx)} />);
+    const networks = await screen.findByRole("group", { name: "Network" });
+    expect(screen.getByText("15.54 MXN fee")).toBeInTheDocument();
+    const eth = within(networks).getByRole("button", { name: /Ethereum/ });
+    fireEvent.click(eth);
+    expect(eth).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/Ethereum preview/)).toHaveTextContent("19.7654");
+    expect(screen.queryByText("15.54 MXN fee")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Wise Bank account/ }));
+    expect(screen.getByText("Pay in")).toBeInTheDocument();
+    expect(networks).not.toBeInTheDocument();
+  });
+
   it("shows all rows and opens a breakdown", async () => {
     render(<Dashboard client={fakeClient(async () => compareMx)} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Show all 33 quotes" }));
-    expect(within(screen.getByRole("table", { name: /Direct quotes/ })).getAllByRole("row")).toHaveLength(34);
+    fireEvent.click(await screen.findByRole("button", { name: "View all 37 routes" }));
+    expect(within(screen.getByRole("table", { name: /Direct quotes/ })).getAllByRole("row")).toHaveLength(38);
     const toggle = screen.getByRole("button", { name: "Details for Wise, rank 1" });
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");

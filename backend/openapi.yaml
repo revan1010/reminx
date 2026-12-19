@@ -121,6 +121,47 @@ paths:
         "500": { $ref: "#/components/responses/Error" }
         "504": { $ref: "#/components/responses/Error" }
 
+  /v1/routes/history:
+    get:
+      summary: Reconstructed hourly stablecoin payouts for one amount and corridor.
+      description: |
+        Uses current fee schedules and chain support with live observations in [from, to).
+        Each UTC hour needs a stablecoin bid. Supporting inputs may precede the hour
+        within the engine freshness limits. Includes alternate chains. Oldest first.
+        Defaults to the last 24 hours. Maximum range is 7 days.
+      parameters:
+        - { $ref: "#/components/parameters/Corridor" }
+        - { name: amount, in: query, required: true, schema: { $ref: "#/components/schemas/AmountParam" } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200":
+          description: Estimated payouts using observations as of each UTC hour end or partial cutoff.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [from, to, currency, data]
+                properties:
+                  from: { type: string, format: date-time }
+                  to: { type: string, format: date-time }
+                  currency: { type: string }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [route_id, as_of, recipient_amount, sender_total]
+                      properties:
+                        route_id: { type: string }
+                        as_of: { type: string, format: date-time }
+                        recipient_amount: { $ref: "#/components/schemas/Decimal" }
+                        sender_total: { $ref: "#/components/schemas/Decimal" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "504": { $ref: "#/components/responses/Error" }
+
   /v1/quotes/history:
     get:
       summary: Stored quotes for one corridor and amount in [from, to), newest first.

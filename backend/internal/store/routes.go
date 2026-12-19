@@ -27,10 +27,7 @@ type RouteData struct {
 // onrampVenue is the on-ramp that the send-fee rules belong to.
 const onrampVenue = "coinbase"
 
-// RouteData reads the static fee tables and the newest live leg prices
-// observed at or after since. Old rows are returned too: the engine marks
-// them stale.
-func (s *Store) RouteData(ctx context.Context, corridor string, since time.Time) (*RouteData, error) {
+func (s *Store) routeSettings(ctx context.Context, corridor string) (*RouteData, error) {
 	d := &RouteData{}
 	err := s.pool.QueryRow(ctx, `SELECT source_currency, destination_currency FROM corridors WHERE code = $1`, corridor).
 		Scan(&d.SourceCurrency, &d.DestinationCurrency)
@@ -93,6 +90,18 @@ func (s *Store) RouteData(ctx context.Context, corridor string, since time.Time)
 		return nil, err
 	}
 
+	return d, nil
+}
+
+// RouteData reads the static fee tables and the newest live leg prices
+// observed at or after since. Old rows are returned too: the engine marks
+// them stale.
+func (s *Store) RouteData(ctx context.Context, corridor string, since time.Time) (*RouteData, error) {
+	d, err := s.routeSettings(ctx, corridor)
+	if err != nil {
+		return nil, err
+	}
+	ccy := d.DestinationCurrency
 	// Uses exchange_bids_latest_idx (asset, quote_currency, observed_at DESC).
 	if d.Bids, err = collect(ctx, s, `
 		WITH latest AS (
@@ -114,11 +123,7 @@ func (s *Store) RouteData(ctx context.Context, corridor string, since time.Time)
 		  FROM network_fee_observations n
 		 WHERE n.transfer_kind = 'token_transfer' AND n.data_origin = 'live' AND n.observed_at >= $1
 		 ORDER BY n.chain, n.observed_at DESC, n.id DESC`,
-		func(r pgx.CollectableRow) (engine.GasFee, error) {
-			var g engine.GasFee
-			err := r.Scan(&g.ID, &g.Chain, &g.NativeSymbol, &g.FeeNative, &g.ObservedAt)
-			return g, err
-		}, since); err != nil {
+		scanGas, since); err != nil {
 		return nil, err
 	}
 
@@ -150,4 +155,10 @@ func collect[T any](ctx context.Context, s *Store, sql string, scan pgx.RowToFun
 		return nil, err
 	}
 	return pgx.CollectRows(rows, scan)
+}
+
+func scanGas(r pgx.CollectableRow) (engine.GasFee, error) {
+	var g engine.GasFee
+	err := r.Scan(&g.ID, &g.Chain, &g.NativeSymbol, &g.FeeNative, &g.ObservedAt)
+	return g, err
 }

@@ -8,7 +8,6 @@
 .range button[aria-pressed="true"] { background: var(--panel); font-weight: 600; }
 .range button:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .placeholder { height: 280px; border-radius: 0.5rem; background: var(--panel); }
-.updating { opacity: 0.55; transition: opacity 0.2s; }
 .empty { border: 1px dashed var(--line-strong); border-radius: 0.5rem; padding: 0.75rem 1rem; margin: 0; }
 .chartWrap { position: relative; }
 .svg { display: block; overflow: visible; }
@@ -51,3 +50,17 @@
 .num { text-align: right !important; font-variant-numeric: tabular-nums; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .note { font-size: 0.85rem; color: var(--muted); margin: 0 0 0.4rem; }
+.section {margin:0; min-width:0}
+.h2 {font-size:1rem; font-weight:600}
+.range button {padding:.2rem .55rem; font-size:.78rem; min-height:1.7rem}
+.range button[aria-pressed=true] {color:var(--accent); background:var(--accent-bg)}
+.legend {font-size:.8rem; margin:.35rem 0 0; gap:.65rem}
+.tableBox {margin:0; font-size:.75rem; max-height:260px; overflow:auto}
+.placeholder {height:160px}
+.note {font-size:.75rem}
+.scope {display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:.78rem; color:var(--muted); margin:5px 0; flex-wrap:wrap}
+.scope select {background:var(--panel); color:var(--text); border:1px solid var(--line-strong); border-radius:5px; padding:4px}
+.legend {display:grid; gap:.18rem; margin-bottom:.35rem}
+.legend svg {flex:none}
+.results {min-width:0}
+.tooltip {z-index:2}

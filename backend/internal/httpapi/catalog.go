@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/revan1010/reminx/backend/internal/engine"
 	"github.com/revan1010/reminx/backend/internal/store"
 )
 
@@ -28,6 +29,7 @@ type Reader interface {
 	QuoteHistory(ctx context.Context, f store.HistoryFilter) ([]store.Quote, error)
 	CompareQuotes(ctx context.Context, f store.CompareFilter) ([]store.Quote, error)
 	LatestReference(ctx context.Context, base, quote string, window time.Duration) (*store.FXRate, error)
+	RouteObservations(ctx context.Context, corridor string, from, to time.Time) (*engine.RouteObservations, error)
 	RouteData(ctx context.Context, corridor string, since time.Time) (*store.RouteData, error)
 	BankData(ctx context.Context, corridor string) (*store.BankData, error)
 }

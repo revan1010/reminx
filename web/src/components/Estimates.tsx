@@ -111,7 +111,7 @@ export function RoutesSection({ routes, country }: { routes: Routes | undefined;
   );
 }
 
-function RouteCard({ route: r }: { route: Route }) {
+export function RouteCard({ route: r }: { route: Route }) {
   const [onramp, transfer, offramp] = r.legs;
   const dest = r.legs.at(-1)?.out_currency ?? "";
   return (

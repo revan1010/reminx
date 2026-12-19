@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/revan1010/reminx/backend/internal/engine"
 	"github.com/revan1010/reminx/backend/internal/store"
 	"github.com/revan1010/reminx/backend/internal/testdb"
 )
@@ -281,4 +282,8 @@ func TestQueryErrors(t *testing.T) {
 			t.Errorf("%s slow: %d %s", path, rec.Code, rec.Body.String())
 		}
 	}
+}
+
+func (f fakeReader) RouteObservations(context.Context, string, time.Time, time.Time) (*engine.RouteObservations, error) {
+	return nil, f.err
 }

@@ -15,6 +15,7 @@ Read-only HTTP API over the Reminx database. M3. Live on Railway: `https://api-p
 | `GET /v1/corridors` | All corridors. |
 | `GET /v1/data-status` | Newest run, last success, last data (success or partial), `stale` and `issues` per job. |
 | `GET /v1/quotes?corridor=US-IN` | The latest quote per provider, amount and variant (last 7 days). |
+| `GET /v1/routes/history?corridor=US-IN&amount=100` | Reconstructed hourly stablecoin payouts, oldest first. Defaults to 24 hours. Maximum 7 days. |
 | `GET /v1/quotes/history?corridor=US-IN&amount=100` | Quotes in a time range (default 24 hours, maximum 31 days), newest first. |
 | `POST /v1/compare` | Ranked comparison for one corridor and amount (M4). JSON body, for example `{"corridor":"US-IN","amount":"100"}`. See below. |
 | `POST /v1/agent/chat` | Ask the AI agent one question; the answer streams as server-sent events (M5). See below. |
@@ -54,6 +55,12 @@ Add `"include_routes": true` to get `routes`: estimated routes USD → USDC/USDT
 - `direct_rank`: the rank the route would have among the direct results.
 - Each leg lists its evidence (`table:id`). Every route has the flag `estimated`. Math: `internal/engine/routes.go`.
 - The API role needs `SELECT` on `exchange_bids`, `network_fee_observations`, `onramp_fees`, `send_fees`, `offramp_fees`, `ramp_chains`.
+
+### Historical stablecoin payouts
+
+Pass optional RFC 3339 `from` (inclusive) and `to` (exclusive). The response contains the destination currency and a flat list of `route_id`, `as_of`, `sender_total` and `recipient_amount`. Each UTC hour uses the latest live bid in that hour and the available gas, ETH and reference inputs as of its cutoff. Partial hours use the requested boundaries. The same engine, freshness and liquidity checks apply as in a current comparison. Missing bids produce gaps. Alternate networks keep their own IDs.
+
+These estimates use **current fee schedules and network support** with historical market inputs. They do not establish what fees applied at the time. No provider calls or database writes are needed.
 
 ### Bank fee schedules (M4c)
 

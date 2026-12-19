@@ -6,6 +6,7 @@ import type {
   Corridor,
   DataStatus,
   HistoryPage,
+  RouteHistory,
 } from "./types";
 
 // Empty in the dev server: same origin, the dev proxy sends /v1/* to the API.
@@ -86,6 +87,9 @@ export function createClient(opts: ClientOptions = {}) {
         body: JSON.stringify(body),
         signal,
       });
+    },
+    routeHistory(params: { corridor: string; amount: string; from: string; to: string }, signal?: AbortSignal) {
+      return request<RouteHistory>(`/v1/routes/history?${new URLSearchParams(params)}`, { signal });
     },
     history(
       params: { corridor: string; amount: string; provider?: string; variant?: string; from?: string; to?: string; limit?: number; cursor?: string },

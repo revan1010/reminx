@@ -22,7 +22,11 @@ export default function config(phase: string): NextConfig {
       // gzip holds back the chat event stream until the end; no compression in dev.
       compress: false,
       async rewrites() {
-        return [{ source: "/v1/:path*", destination: `${target}/v1/:path*` }];
+        const history = process.env.REMINX_HISTORY_PROXY;
+        return [
+          ...(history ? [{ source: "/v1/routes/history", destination: `${history}/v1/routes/history` }] : []),
+          { source: "/v1/:path*", destination: `${target}/v1/:path*` },
+        ];
       },
     };
   }

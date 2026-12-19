@@ -15,14 +15,16 @@ import {
   type Turn,
 } from "@/lib/chat";
 import { useUrlSelection, DEFAULT_SELECTION } from "@/lib/selection";
-import { amountLabel, countryInSentence } from "@/lib/format";
+import type { CompareResponse } from "@/lib/types";
+import { amountLabel, countryInSentence, chainName, formatMoney, formatRate, venueName } from "@/lib/format";
 import styles from "./Chat.module.css";
 
 interface Props {
+  comparison?: CompareResponse;
   stream?: typeof streamChat; // tests pass a fake
 }
 
-export function Chat({ stream = streamChat }: Props) {
+export function Chat({ stream = streamChat, comparison }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [announce, setAnnounce] = useState("");
@@ -100,7 +102,7 @@ export function Chat({ stream = streamChat }: Props) {
       <div className={styles.log} ref={logRef} role="log" aria-label="Chat messages">
         {turns.length === 0 && (
           <div className={styles.welcome}>
-            <p>Ask about costs, providers, routes or data freshness. The answers use the same data as this page.</p>
+            <p>Ask about sending {amountLabel(sel.amount)} to {countryInSentence(sel.corridor.slice(3))}.</p>
             <ul className={styles.examples} aria-label="Example questions">
               {examples.map((q) => (
                 <li key={q}>
@@ -110,6 +112,7 @@ export function Chat({ stream = streamChat }: Props) {
                 </li>
               ))}
             </ul>
+            {comparison && <Breakdown data={comparison} />}
           </div>
         )}
         {turns.map((t) => (
@@ -181,8 +184,8 @@ export function Chat({ stream = streamChat }: Props) {
             id="chat-input"
             value={draft}
             maxLength={MAX_QUESTION_CHARS}
-            rows={2}
-            placeholder="Ask a question about sending money…"
+            rows={1}
+            placeholder={turns.length ? "Ask a follow-up" : "Ask a question"}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -194,7 +197,7 @@ export function Chat({ stream = streamChat }: Props) {
           {busy ? (
             <button type="button" onClick={() => abortRef.current?.abort()}>Stop</button>
           ) : (
-            <button type="submit" disabled={!draft.trim()}>Send</button>
+            <button type="submit" aria-label="Send" disabled={!draft.trim()}>→</button>
           )}
         </form>
       )}
@@ -208,4 +211,26 @@ export function Chat({ stream = streamChat }: Props) {
 function modelName(model: string): string {
   const m = /^claude-([a-z]+)-(\d+)-(\d+)/.exec(model);
   return m ? `Claude ${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)} ${m[2]}.${m[3]}` : model;
+}
+
+function Breakdown({ data }: { data: CompareResponse }) {
+  const route = data.routes?.results[0];
+  const sell = route?.legs.find(leg => leg.leg === "offramp");
+  if (!route || !sell) return null;
+  const quote = data.results[0]?.quote;
+  return (
+    <div className={styles.breakdown}>
+      <h3>Top routes by effective rate</h3>
+      <div><span>{route.asset} · {chainName(route.chain)}<small>Pay {formatMoney(route.sender_total, "USD")}</small></span><b>{formatMoney(route.recipient_amount, sell.out_currency)}</b></div>
+      {quote && <div><span>{quote.provider_name} · Direct<small>Pay {formatMoney(quote.sender_total, quote.send_currency)}</small></span><b>{formatMoney(quote.recipient_amount, quote.receive_currency)}</b></div>}
+      <details open>
+        <summary>{venueName(sell.venue)} conversion</summary>
+        <div>Sell <b>{formatMoney(sell.in_amount, sell.in_currency)}</b></div>
+        <div>Exchange rate <b>{formatRate(sell.rate)} {sell.out_currency}</b></div>
+        <div>Off-ramp fee <b>{formatMoney(sell.fee, sell.fee_currency)}</b></div>
+        <div>Net payout <b>{formatMoney(sell.out_amount, sell.out_currency)}</b></div>
+      </details>
+      <p>Estimated from the best bid. It can change before you sell. {sell.checked_on ? `Fee checked ${sell.checked_on}.` : "Fee date unknown."}</p>
+    </div>
+  );
 }

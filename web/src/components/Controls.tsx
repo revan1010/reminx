@@ -22,7 +22,18 @@ export function Controls({ corridors, value, payInOptions, payOutOptions, onChan
   return (
     <form className={styles.controls} onSubmit={(e) => e.preventDefault()} aria-label="Choose a transfer">
       <label className={styles.field}>
-        <span>Send from the US to</span>
+        <span>Amount you send</span>
+        <select value={value.amount} onChange={(e) => set({ amount: e.target.value })}>
+          {QUOTE_AMOUNTS.map((a) => (
+            <option key={a} value={a}>
+              🇺🇸  {amountLabel(a).slice(1)} USD
+            </option>
+          ))}
+        </select>
+      </label>
+      <span className={styles.arrow} aria-hidden="true">→</span>
+      <label className={styles.field}>
+        <span>Destination</span>
         <select
           value={value.corridor}
           disabled={!corridors}
@@ -31,17 +42,7 @@ export function Controls({ corridors, value, payInOptions, payOutOptions, onChan
           {!corridors && <option value={value.corridor}>Loading…</option>}
           {sorted.map((c) => (
             <option key={c.code} value={c.code}>
-              {countryName(c.destination_country)} ({c.destination_currency})
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className={styles.field}>
-        <span>Amount you send</span>
-        <select value={value.amount} onChange={(e) => set({ amount: e.target.value })}>
-          {QUOTE_AMOUNTS.map((a) => (
-            <option key={a} value={a}>
-              {amountLabel(a)}
+              {flag(c.destination_country)}  {c.destination_currency} · {countryName(c.destination_country)}
             </option>
           ))}
         </select>
@@ -74,4 +75,8 @@ export function Controls({ corridors, value, payInOptions, payOutOptions, onChan
 
 function withSelected(options: string[], selected: string): string[] {
   return selected && !options.includes(selected) ? [...options, selected] : options;
+}
+
+function flag(country: string) {
+  return String.fromCodePoint(...Array.from(country.toUpperCase(), c => 127397 + c.charCodeAt(0)));
 }

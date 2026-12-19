@@ -257,3 +257,15 @@ export interface ChatMessage {
 
 // The stored quote amounts (same list as ingestion/src/config.ts).
 export const QUOTE_AMOUNTS = ["1", "10", "50", "100", "200", "500", "1000", "5000", "10000"] as const;
+
+export interface RouteHistory {
+  from: string;
+  to: string;
+  currency: string;
+  data: {
+    route_id: string;
+    as_of: string;
+    recipient_amount: Decimal;
+    sender_total: Decimal;
+  }[];
+}

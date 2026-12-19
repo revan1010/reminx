@@ -23,6 +23,8 @@ npm run dev
 
 The dev server (http://localhost:3000) sends `/v1/*` to the public API through a dev-only proxy, so no CORS change is needed. Set `REMINX_API_PROXY` to use another API.
 
+For local testing, `REMINX_HISTORY_PROXY` can point only `/v1/routes/history` to a separate local API. Leave it unset to use the same API for all routes. The chart defaults to the top three comparison rows. Mixed keeps the best direct and best calculated option, then fills the third slot by effective rate. A failed replay request leaves the current estimate visible as a single labeled point.
+
 ## Free chat test (no Claude calls)
 
 ```bash
@@ -52,10 +54,10 @@ The build writes static files to `out/` (no Node server in production). `NEXT_PU
 | Path | Content |
 |---|---|
 | `src/lib/types.ts` | Types for the API fields the page uses (source: `backend/openapi.yaml`) |
-| `src/lib/api.ts` | Client for `/v1/corridors`, `/v1/data-status`, `/v1/compare`, `/v1/quotes/history`; API error format; `Retry-After` |
+| `src/lib/api.ts` | Client for `/v1/corridors`, `/v1/data-status`, `/v1/compare`, `/v1/quotes/history`, `/v1/routes/history`; API error format; `Retry-After` |
 | `src/lib/sse.ts` | Chat stream reader for `POST /v1/agent/chat` (fetch + stream, because the request is a POST) |
 | `src/lib/format.ts` | Money, rate, percent, time and flag text |
-| `src/lib/history.ts` | History chart data: best option per provider, points, gaps, hour groups, axis ticks, color slots |
+| `src/lib/history.ts` | History chart data: ranked payment methods, reconstructed route estimates, gaps, UTC hour groups and axis ticks |
 | `src/lib/chat.ts` | Chat rules: history as text (failed turns left out, 20 questions, 60 KB body), tool and error text |
 | `src/lib/selection.ts` | Selection in the URL query (shared by the dashboard and the chat) |
 | `src/lib/freshness.ts` | Freshness level for the badge (ok, warn, stale, unknown) |

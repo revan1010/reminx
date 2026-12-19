@@ -99,7 +99,7 @@ export function errorFrom(e: unknown): string {
 export function exampleQuestions(country: string, amountLabel: string): string[] {
   return [
     `What is the cheapest way to send ${amountLabel} to ${country}?`,
-    `Is a stablecoin route cheaper than Wise to ${country}?`,
+    `Is a stablecoin route cheaper than Wise for ${amountLabel} to ${country}?`,
     "How fresh is the data?",
   ];
 }

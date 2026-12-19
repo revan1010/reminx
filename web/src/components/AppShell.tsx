@@ -4,13 +4,32 @@
 // running answer is not lost when the user switches tabs.
 import { useState } from "react";
 import { Dashboard } from "./Dashboard";
+import type { CompareResponse } from "@/lib/types";
 import { Chat } from "./Chat";
+import { AppearancePicker } from "./AppearancePicker";
 import styles from "./AppShell.module.css";
 
 export function AppShell() {
   const [tab, setTab] = useState<"compare" | "chat">("compare");
+  const [comparison, setComparison] = useState<CompareResponse>();
+  const [snapshot, setSnapshot] = useState("");
   return (
     <div className={styles.shell} data-tab={tab}>
+      <header className={styles.bar}>
+        <h1>Reminx</h1>
+        <nav aria-label="Dashboard">
+          <a href="#compare">Compare</a>
+          <a href="#markets">Markets</a>
+          <a href="#sources">Sources</a>
+        </nav>
+        <div className={styles.tools}>
+          {snapshot && <a className={styles.time} href="#sources" onClick={() => setTab("compare")}><span>Snapshot · </span>{snapshot}</a>}
+          {process.env.NODE_ENV === "development" && <>
+            <AppearancePicker setting="palette" />
+            <AppearancePicker setting="font" />
+          </>}
+        </div>
+      </header>
       <div className={styles.tabs} role="tablist" aria-label="View">
         <button type="button" role="tab" id="tab-compare" aria-selected={tab === "compare"} aria-controls="panel-compare" onClick={() => setTab("compare")}>
           Compare
@@ -20,10 +39,10 @@ export function AppShell() {
         </button>
       </div>
       <div id="panel-compare" role="tabpanel" aria-labelledby="tab-compare" className={styles.main}>
-        <Dashboard />
+        <Dashboard onSnapshot={setSnapshot} onComparison={setComparison} />
       </div>
       <aside id="panel-chat" role="tabpanel" aria-labelledby="tab-chat" className={styles.side}>
-        <Chat />
+        <Chat comparison={comparison} />
       </aside>
     </div>
   );

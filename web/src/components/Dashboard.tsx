@@ -5,10 +5,10 @@ import type { CompareResponse, Corridor, DataStatus } from "@/lib/types";
 import { amountLabel, countryInSentence, formatMoney } from "@/lib/format";
 import { Controls } from "./Controls";
 import { DEFAULT_SELECTION, selectionToQuery, useUrlSelection, writeSelection, type Selection } from "@/lib/selection";
+import { freshnessOf } from "@/lib/freshness";
 import { FreshnessBadge } from "./FreshnessBadge";
 import { QuoteTable } from "./QuoteTable";
 import { EmptyMessage, ErrorMessage, LoadingRows } from "./StatusMessage";
-import { HistoryChart } from "./HistoryChart";
 import { BanksSection, ExcludedSummary, MarketNote, NotesBox, RoutesSection } from "./Estimates";
 import styles from "./Dashboard.module.css";
 
@@ -30,7 +30,7 @@ function optionsOf(data: CompareResponse): Options {
 // One finished request: its key and its data or error.
 type Result = { key: string; data: CompareResponse; error?: undefined } | { key: string; data?: undefined; error: unknown };
 
-export function Dashboard({ client: given }: { client?: ApiClient }) {
+export function Dashboard({ client: given, onSnapshot, onComparison }: { client?: ApiClient; onSnapshot?: (time: string) => void; onComparison?: (data?: CompareResponse) => void }) {
   const client = useMemo(() => given ?? createClient(), [given]);
   const parsed = useUrlSelection();
   const [corridors, setCorridors] = useState<Corridor[] | null>(null);
@@ -117,8 +117,15 @@ export function Dashboard({ client: given }: { client?: ApiClient }) {
   const filtered = Boolean(current.payIn || current.payOut);
   const countryLabel = info ? countryInSentence(info.destination_country) : current.corridor;
 
+  useEffect(() => { onComparison?.(loading || filtered ? undefined : shown ?? undefined); }, [onComparison, loading, filtered, shown]);
+  const when = !statusError && status && freshnessOf(status).quotesUpdatedAt;
+  useEffect(() => {
+    onSnapshot?.(when ? new Date(when).toLocaleString("en-GB", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit", timeZone:"UTC"}) + " UTC" : "");
+  }, [when, onSnapshot]);
+  const currency = shown?.results[0]?.quote.receive_currency ?? shown?.routes?.results[0]?.legs.at(-1)?.out_currency ?? destCurrency;
+
   return (
-    <div className={styles.dashboard}>
+    <div className={styles.dashboard} id="compare">
       <Controls
         corridors={corridors}
         value={current}
@@ -127,10 +134,10 @@ export function Dashboard({ client: given }: { client?: ApiClient }) {
         onChange={writeSelection}
       />
       {corridorError !== null && <ErrorMessage error={corridorError} onRetry={retry} />}
-      <FreshnessBadge status={status} error={statusError} now={now} />
+      {(statusError || (status && freshnessOf(status).level !== "ok")) && <FreshnessBadge status={status} error={statusError} now={now} />}
 
       <section aria-labelledby="direct-title" aria-busy={loading}>
-        <h2 id="direct-title" className={styles.h2}>
+        <h2 id="direct-title" className="sr">
           Send {amountLabel(current.amount)} to {countryLabel}
         </h2>
         {error !== null && <ErrorMessage error={error} onRetry={retry} />}
@@ -138,24 +145,22 @@ export function Dashboard({ client: given }: { client?: ApiClient }) {
         {error === null && shown && (
           <div className={loading ? styles.updating : undefined}>
             {loading && <p className={styles.updatingText} role="status">Updating…</p>}
-            {shown.results.length === 0 ? (
+            {shown.results.length === 0 && (
               <EmptyMessage>
                 <p>No direct quotes for this amount{filtered ? " and these methods" : ""}.</p>
                 {filtered && <p>Choose &ldquo;Any method&rdquo; to see all quotes.</p>}
               </EmptyMessage>
-            ) : (
-              <>
-                <Summary data={shown} />
-                {hasMarketGap(shown) && <MarketNote country={countryLabel} />}
-                <QuoteTable
-                  key={shown.corridor + shown.amount}
-                  results={shown.results}
-                  reference={shown.reference}
-                  sourceCurrency={info?.source_currency ?? "USD"}
-                  destCurrency={destCurrency || shown.results[0]!.quote.receive_currency}
-                />
-              </>
             )}
+            {shown.results.length > 0 && <Summary data={shown}/>}
+            {hasMarketGap(shown) && <MarketNote country={countryLabel}/>}
+            {filtered && <p>Method filters apply to direct quotes only. Estimates appear separately below.</p>}
+            <QuoteTable key={shown.corridor + shown.amount + filtered} data={shown} filtered={filtered} currency={currency} client={client} />
+            <h2 id="sources">Sources and assumptions</h2>
+            {!statusError && status && freshnessOf(status).level === "ok" && <FreshnessBadge status={status} error={false} now={now}/>}
+            <p>Direct quotes come from providers. Calculated payouts use exchange bids and published fees. The bid can change before you sell.
+              {shown.reference && <> Reference rate from {shown.reference.source}.</>}
+              {shown.corridor === "US-MX" && shown.routes?.results.some(r => r.offramp === "bitso") && <> Bitso estimates assume a free SPEI withdrawal.</>}
+            </p>
             <ExcludedSummary items={shown.excluded} noun="quote" />
             <NotesBox title="About these numbers" notes={shown.notes} />
           </div>
@@ -163,12 +168,12 @@ export function Dashboard({ client: given }: { client?: ApiClient }) {
       </section>
       {error === null && shown && (
         <div className={loading ? styles.updating : undefined}>
-          {shown.results.length === 0 && hasMarketGap(shown) && <MarketNote country={countryLabel} />}
-          {!filtered && shown.results.length > 0 && (
-            <HistoryChart client={client} corridor={shown.corridor} amount={shown.amount} results={shown.results} />
-          )}
-          <RoutesSection routes={shown.routes} country={countryLabel} />
-          <BanksSection banks={shown.banks} currency={destCurrency || shown.routes?.results[0]?.legs.at(-1)?.out_currency || ""} />
+          {filtered || !shown.routes?.results.length ? <RoutesSection routes={shown.routes} country={countryLabel} /> : <>
+            <ExcludedSummary items={shown.routes.excluded} noun="route" />
+            <NotesBox title="About these routes" notes={shown.routes.notes} />
+          </>}
+          <BanksSection banks={shown.banks} currency={currency} />
+          <a href="https://github.com/revan1010/reminx">Source code ↗</a>
         </div>
       )}
     </div>
@@ -189,7 +194,7 @@ function Summary({ data }: { data: CompareResponse }) {
   const best = data.results[0]!;
   const q = best.quote;
   return (
-    <p className={styles.summary}>
+    <p className="sr">
       Best direct quote: <strong>{q.provider_name}</strong> — they receive{" "}
       <strong>{formatMoney(q.recipient_amount, q.receive_currency)}</strong> when you pay{" "}
       {formatMoney(q.sender_total, q.send_currency)}. {data.results.length} quotes compared.
