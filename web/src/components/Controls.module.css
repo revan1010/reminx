@@ -5,5 +5,5 @@
 .field:after {content:""; position:absolute; bottom:21px; right:14px; width:7px; height:7px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); pointer-events:none}
 .field:first-child select {font-size:1.16rem; font-weight:600}
 .arrow {font-size:1.6rem; line-height:46px}
-@media(max-width:1170px) {.controls{gap:6px}.field select{padding-left:8px}}
-@media(max-width:670px) {.controls{grid-template-columns:1fr 1fr;gap:10px}.arrow{display:none}}
+@container (max-width:850px) {.controls{gap:6px}.field select{padding-left:8px}}
+@container (max-width:670px) {.controls{grid-template-columns:1fr 1fr;gap:10px}.arrow{display:none}}

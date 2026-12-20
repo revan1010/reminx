@@ -43,6 +43,9 @@
   .bar,.tools {gap:5px}
   .time {white-space:normal; text-align:right; line-height:1.25; max-width:7em}
 }
-.split {display:flex; align-items:center; gap:8px; font-size:.8rem; color:var(--muted); white-space:nowrap}
-.split input {width:86px; accent-color:var(--accent); cursor:ew-resize}
-@media(max-width:1280px) {.split {display:none}}
+.main {container-type:inline-size}
+.divider {position:absolute; inset:0 auto 0 -9px; width:17px; cursor:col-resize; touch-action:none; user-select:none; display:grid; place-items:center; z-index:3}
+.divider::before {content:""; width:5px; height:48px; background:var(--line-strong); border-radius:5px}
+.divider:is(:hover,:active,:focus-visible)::before {background:var(--accent)}
+.divider:is(:hover,:active,:focus-visible)::after {content:""; position:absolute; inset:0 auto; width:2px; background:var(--accent)}
+@media(max-width:1000px) {.divider {display:none}}

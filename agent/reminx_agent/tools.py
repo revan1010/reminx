@@ -18,7 +18,7 @@ import httpx
 # Output caps (fewer tokens, less cost).
 MAX_QUOTES = 30
 TOP_RESULTS = 5
-TOP_ROUTES = 3
+TOP_ROUTES = 4  # Retain both ACH and card variants for USDC and USDT.
 TOP_BANKS = 3
 MAX_HISTORY_HOURS = 168
 HISTORY_PAGE_LIMIT = 200

@@ -34,7 +34,7 @@ from starlette.routing import Route
 from . import config
 from .fallback import claude_error_reason, find_request, plain_answer
 from .loop import Agent
-from .views import comparison_cards, history_view, presentation
+from .views import presentation, visuals
 from .prompt import WEB_PROMPT
 from .tools import ReminxClient
 
@@ -187,8 +187,8 @@ def create_app(*, token: str, model: str, budget: DailyBudget, claude: Any, remi
                                    "final": len(ans.grounding.final)}}
             record.update(outcome="answer", **stats)
             view, focus, answer = presentation(ans.text)
-            comparison = comparison_cards(ans.tool_calls, view, focus)
-            history = history_view(ans.tool_calls) if view == "history" else None
+            comparison, history = visuals(reminx, ans.tool_calls, msgs[-1]["content"], answer, view, focus)
+            record["visual"] = comparison["view"] if comparison else "history" if history else "none"
             emit("done", {"comparison": comparison, "history": history, "text": answer,
                           "model": model, "request_id": request_id, **stats})
         except Exception as e:  # a bug: say so, log the type only

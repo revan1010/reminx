@@ -55,7 +55,7 @@ def test_trim_compare_caps_counts_and_copies_numbers():
     assert (out["results"][0]["pay_in_method"], out["results"][0]["pay_out_method"]) == (
         "DIRECT_DEBIT", "BANK_TRANSFER")
     assert out["excluded_by_reason"] == {"quality_not_ok": 1, "stale": 2}
-    assert len(out["routes"]["results"]) == 3 and out["routes"]["results_total"] == 4
+    assert len(out["routes"]["results"]) == 4 and out["routes"]["results_total"] == 4
     assert out["routes"]["results"][0]["evidence"] == ["onramp_fees:1", "exchange_bids:469", "offramp_fees:2"]
     assert out["routes"]["excluded_by_reason"] == {"stale_leg": 1}
     assert len(out["banks"]["results"]) == 3 and out["banks"]["results_total"] == 5

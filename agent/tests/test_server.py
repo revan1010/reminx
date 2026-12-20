@@ -379,3 +379,47 @@ def test_history_view_uses_observed_values():
     result = events(chat(client, Q).text)[-1][1]
     assert result["comparison"] is None
     assert result["history"]["series"][0]["last"]["recipient_amount"] == quote(1)["recipient_amount"]
+
+
+@pytest.mark.parametrize("question,tag,expected", [
+    ("How does the money move with USDC via ACH for 500.00 USD to India?", "[text]", "flow"),
+    ("show me step by step how my $500 moves through USDC until it becomes rupees in India", "", "flow"),
+    ("How long does it take with USDC via ACH for 500.00 USD to India?", "[compare]", "time"),
+    ("What fees apply to USDC via ACH for 500.00 USD to India?", "[fees:USDC via ACH]", "fees"),
+    ("What does the recipient need for USDC via ACH for 500.00 USD to India?", "", "recipient"),
+])
+def test_visual_for_filtered_ach_followup(question, tag, expected):
+    raw = compare_response()
+    raw.update(corridor="US-IN", amount="500", results=[])
+    for route in raw["routes"]["results"]:
+        route["legs"][-1]["out_currency"] = "INR"
+    api = FakeAPI(lambda req: json_response(raw))
+    client, _ = make(StreamClaude([
+        resp([tool_use("t1", "compare_routes", {"corridor":"US-IN", "amount":"500",
+                                               "pay_in":["bank_account"]})], "tool_use"),
+        resp([text(tag + "USDC via ACH.")], "end_turn"),
+    ]), api=api)
+    result = events(chat(client, [{"role":"user", "content":question}]).text)[-1][1]
+    assert result["comparison"]["view"] == expected
+    assert result["comparison"]["currency"] == "INR"
+    assert len(result["comparison"]["rows"]) == 1
+    assert result["comparison"]["rows"][0]["funding_method"] == "ach"
+
+
+def test_missing_comparison_fetches_only_explicit_question():
+    client, api = make(StreamClaude([resp([text("[text]USDC via ACH.")], "end_turn")]))
+    question = "How does the money move with USDC via ACH for 100.00 USD to Mexico?"
+    result = events(chat(client, [{"role":"user", "content":question}]).text)[-1][1]
+    assert result["comparison"]["view"] == "flow"
+    assert len(api.requests) == 1 and json.loads(api.requests[0].content)["corridor"] == "US-MX"
+
+
+def test_focus_recovers_when_model_excludes_requested_stablecoin():
+    client, api = make(StreamClaude([
+        resp([tool_use("t1", "compare_routes", {"corridor":"US-MX", "amount":"100",
+                                               "include_routes":False})], "tool_use"),
+        resp([text("[flow:USDC:ach]USDC via ACH.")], "end_turn"),
+    ]))
+    result = events(chat(client, [{"role":"user","content":"How does USDC via ACH work?"}]).text)[-1][1]
+    assert result["comparison"]["view"] == "flow"
+    assert len(api.requests) == 2 and json.loads(api.requests[-1].content)["include_routes"]

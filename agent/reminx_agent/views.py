@@ -5,7 +5,9 @@ import re
 from decimal import Decimal
 from typing import Any
 
+from .fallback import find_request
 from .loop import ToolCall
+from .tools import ReminxClient, ToolError, run_tool
 
 _TAG = re.compile(r"^\s*\[(compare|flow|fees|time|recipient|history|text)(?::([^\]\n]{1,80}))?\]\s*", re.I)
 
@@ -42,7 +44,9 @@ def comparison_cards(calls: list[ToolCall], view: str, focus: str) -> dict[str, 
         data = json.loads(call.result)
         rows = list(data["results"])
         filtered = bool(call.args.get("pay_in") or call.args.get("pay_out"))
-        if not filtered:
+        # Direct quote filters do not filter stablecoin legs. Keep them out of
+        # filtered rankings, but allow a requested route to explain its own steps.
+        if not filtered or view in _FOCUSED:
             for group in ("routes", "banks"):
                 rows.extend(data.get(group, {}).get("results", []))
         currency = next((row["receive_currency"] for row in rows if row.get("receive_currency")), None)
@@ -51,9 +55,10 @@ def comparison_cards(calls: list[ToolCall], view: str, focus: str) -> dict[str, 
         rows.sort(key=lambda row: Decimal(row["effective_rate"]), reverse=True)
         if view and view != "compare":
             focus, _, funding = focus.partition(":")
+            focus = focus.strip()
             rows = [r for r in rows if focus == (r.get("asset") or r.get("provider_name") or r.get("name")).casefold()]
             if funding:
-                rows = [r for r in rows if r.get("funding_method") == funding.strip()]
+                rows = [r for r in rows if r.get("funding_method", "").casefold() == funding.strip()]
             if not rows:
                 return None
             rows = rows[:1]
@@ -61,3 +66,62 @@ def comparison_cards(calls: list[ToolCall], view: str, focus: str) -> dict[str, 
                 "view": view or "compare", "reference": (data.get("reference") or {}).get("rate"),
                 "checked_at": data["checked_at"], "rows": rows, "filtered": filtered}
     return None
+
+
+_FOCUSED = {"time", "flow", "recipient", "fees"}
+_RULES = (
+    ("recipient", r"recipient (?:setup|requirements)|(?:mom|dad|she|he|(?:the )?recipient|they) (?:need|have to)|need (?:a |an )?(?:wallet|account)|receive directly"),
+    ("time", r"how (?:long|fast|quickly)|timing|waiting|arrival time|how soon|when (?:will|would)"),
+    ("flow", r"step[ -]by[ -]step|how .*?\b(?:work|works|move|moves|flow|flows|travel|travels)\b|walk me through|payment flow"),
+    ("fees", r"what (?:are the )?fees|fee breakdown|why .*?(?:cheaper|more)|how much .*?fees|what .*?cost"),
+    ("history", r"payout history|price history|historical|last (?:week|24 hours|7 days)|should i wait"),
+)
+_TARGET = re.compile(r"\b(usdc|usdt|wise|western union)\b", re.I)
+
+
+def resolve_view(view: str, focus: str, question: str, answer: str) -> tuple[str, str]:
+    """Recognize route requests even if the model omits or mislabels its tag."""
+    q = question.casefold()
+    if view not in _FOCUSED and view != "history":
+        view = next((kind for kind, pattern in _RULES if re.search(pattern, q)), view)
+    if view not in _FOCUSED:
+        return view, focus
+
+    requested = set(_TARGET.findall(q))
+    tag = _TARGET.search(focus)
+    target = next(iter(requested)) if len(requested) == 1 else tag[1] if tag else focus
+    if not target:
+        mentioned = set(_TARGET.findall(answer.casefold()))
+        if len(mentioned) == 1:
+            target = mentioned.pop()
+    if target in ("usdc", "usdt"):
+        for source in (q, focus, answer.casefold()):
+            methods = set(re.findall(r"\b(ach|card)\b", source))
+            if len(methods) == 1:
+                target += ":" + methods.pop()
+                break
+            if methods:
+                break
+    return view, target
+
+
+def visuals(client: ReminxClient, calls: list[ToolCall], question: str, answer: str,
+            view: str, focus: str) -> tuple[dict | None, dict | None]:
+    view, focus = resolve_view(view, focus, question, answer)
+    if view == "history" or (view in ("", "text") and any(c.name == "get_quote_history" for c in calls)):
+        return None, history_view(calls)
+    # An explicit route walkthrough can be answered from memory. In that case
+    # fetch the requested snapshot, never the dashboard default or a prior price.
+    last = next((c for c in reversed(calls) if c.name == "compare_routes"), None)
+    omitted = (last is not None and last.args.get("include_routes") is False
+               and focus.partition(":")[0] in ("usdc", "usdt"))
+    if view in _FOCUSED and focus and (last is None or omitted):
+        request = find_request(question, last.args if last else None)
+        if request:
+            args = {"corridor": request[0], "amount": request[1]}
+            try:
+                data = run_tool(client, "compare_routes", args)
+            except ToolError:
+                return None, None
+            calls = [ToolCall("compare_routes", args, False, json.dumps(data))]
+    return comparison_cards(calls, view, focus), None
