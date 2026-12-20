@@ -7,12 +7,16 @@ The command line also supports Telegram price alerts. A person must approve each
 
 ## Run the final project offline
 
-Use macOS or Linux, Python 3.12 and [uv](https://docs.astral.sh/uv/).
-Keep the full repository, including `ingestion/src/config.ts` for the quote amount test.
-Start in the repository root. The first setup can require internet access for dependencies.
-The tests and simulated demo require no account, API key or database.
+You need macOS or Linux, `git` and [uv](https://docs.astral.sh/uv/).
+You do not need to install Python: uv downloads Python 3.12 for the `agent/` folder.
+The first setup needs internet access to download Python and the packages.
+The tests and the demo need no account, API key or database.
+
+Clone the whole repository, not only the `agent/` folder: one agent test reads a file in `ingestion/`.
 
 ```bash
+git clone https://github.com/revan1010/reminx.git
+cd reminx
 cd agent
 uv sync --locked
 uv run --locked pytest -q
@@ -24,7 +28,18 @@ Approval creates a local preview when the synthetic quote changes from 1977.11 t
 The threshold is 1990 MXN. The default demo sends no message. Refusal and deferral create no alert.
 The demo uses a scripted price change. It does not call Claude.
 
+How to read the demo output after `approve`:
+
+- `"outcome": "preview"` means success. The check found the price condition true and wrote the message
+  to a local file (`agent/state/demo/run-*/outbox/`) instead of sending it. "No confirmed delivery" means only that nothing was sent.
+- The message text in the proposal contains `{recipient_amount}`, `{quote_id}` and `{observed_at}`.
+  These are not errors. The message is a template, and these fields are filled from the price data when the message is written.
+
 To compare the scripted failure and recovery, stay in `agent/` and run both commands.
+In this test a scripted (fake) model calculates a difference and a percent itself. The numbers are correct
+arithmetic, but they are in no tool result, so a person cannot check them against Reminx data. The agent's
+rule is to show only numbers from the data. The first command shows the answer without the check.
+The second shows how the check catches the numbers and asks for a repaired answer.
 
 ```bash
 uv run --locked python -m evals.controlled_failure --offline --no-recovery

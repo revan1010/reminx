@@ -14,7 +14,7 @@ Republic, Argentina, Nigeria and Indonesia). It does **not** send money.
 It has two parts that you will test:
 
 - **The agent on your computer.** You run its tests, a demo of a price alert that a person must approve,
-  and a test that shows how the agent catches a number it made up. This part uses no AI service and costs nothing.
+  and a test that shows how the agent catches a number that is not in its data. This part uses no AI service and costs nothing.
 - **The website.** You ask the AI agent questions in a chat. Before each question goes to the AI, a
   **Review request** screen asks you to approve it.
 
@@ -201,8 +201,9 @@ What you should see: "Deferred. Nothing was saved. Ask again later for a new pro
 
 ### Step 7. Run the failure test
 
-Stay in the `agent` folder. This test makes a fake AI write a number that is not in the data (a percent
-that it calculated itself). The project must catch it. This test uses no real AI.
+Stay in the `agent` folder. In this test a fake AI calculates a difference and a percent itself.
+The numbers are correct arithmetic, but they are not in the data, so nobody can check them against a source.
+The agent's rule is to show only numbers from the data, so the project must catch them. This test uses no real AI.
 
 First, **without** the protection:
 
