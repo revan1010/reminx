@@ -33,6 +33,11 @@ def unmatched_numbers(ans: Answer, question: str) -> list[str]:
     for c in ans.tool_calls:
         if not c.is_error:
             _values(json.loads(c.result), known)
+        else:
+            # Error text is plain text from our code, and it can quote API values
+            # (for example the alert refusal "already true now: wise gives 1977.11 MXN").
+            for m in re.findall(r"\d+(?:\.\d+)?", c.result):
+                known.add(Decimal(m))
     for m in re.findall(r"\d+(?:\.\d+)?", question):
         known.add(Decimal(m))
     # The amount list is in the tool descriptions, so the model may repeat it.

@@ -142,6 +142,21 @@ cd agent && uv run python -m evals.run_evals --reps 2
 
 25 cases in 13 groups (ranking, freshness, unsupported, missing input, injection, tool failure, routes, banks and more), each with code checks. Some cases see changed copies of the API responses (stale data, an injected provider name, HTTP 503). Output in `evals/out/<run>/`: `results.jsonl` (full conversations), `errors.jsonl` (not scored), `report.md`. With Haiku 5.5 one run of 25 × 2 costs about $0.06.
 
+### Dev set and held-out set
+
+| Set | File | Cases | Use |
+|---|---|---|---|
+| dev | `evals/cases.py` | 25 | The prompt and the checks were tuned against it (first run 2026-12-17, rescored after a check change). |
+| heldout | `evals/heldout.py` | 21 (12 deliberate failure cases, 5 price-alert cases) | Written 2026-12-19, after the tuning. Committed before its first run. |
+
+```bash
+cd agent && uv run python -m evals.run_evals --set heldout --reps 2
+```
+
+Freeze rule (also in `evals/heldout.py`): after the first held-out run, do not change the agent, prompt, tools or held-out checks because of its results. Report the first number. A check that fails a correct answer may be fixed only with a written reason and a `--rescore`; report both numbers. Alert cases get `propose_price_alert` with a fake chat id; the runner never approves, saves or sends. With Haiku 5.5, 21 × 2 costs about $0.05.
+
+Check change before the held-out run (2026-12-19): `grounded` now also accepts numbers that appear in tool error text (the alert refusal quotes the current price). The saved dev run rescored to the same result: 49/50.
+
 Grade a saved run again after a check change (free, no API calls):
 
 ```bash

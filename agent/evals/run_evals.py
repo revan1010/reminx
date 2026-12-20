@@ -1,6 +1,7 @@
-"""Run the M5 eval set. Paid: each case calls the Claude API. Run only with owner approval.
+"""Run an eval set. Paid: each case calls the Claude API. Run only with owner approval.
 
-    cd agent && uv run python -m evals.run_evals --reps 2
+    cd agent && uv run python -m evals.run_evals --reps 2                  (dev set, 25 cases)
+    cd agent && uv run python -m evals.run_evals --set heldout --reps 2    (held-out set; see evals/heldout.py)
     cd agent && uv run python -m evals.run_evals --model claude-sonnet-5-5 --reps 1 --only rank-mx-500
 
 Output in evals/out/<run id>/:
@@ -24,10 +25,16 @@ import anthropic
 import httpx
 
 from reminx_agent import config
+from reminx_agent.alerts import AlertContext
 from reminx_agent.loop import Agent, Answer, ToolCall
 from reminx_agent.tools import ReminxClient
 
 from .cases import CASES, INJECTION, Case
+from .heldout import HELDOUT
+
+SETS: dict[str, list[Case]] = {"dev": CASES, "heldout": HELDOUT}
+# A fake chat id: alert cases only build proposals in memory. The runner never decides or sends.
+EVAL_CHAT_ID = "eval-chat-not-real"
 from .grading import unmatched_numbers
 
 STALE_AT = "2026-01-01T00:00:00Z"
@@ -85,6 +92,13 @@ def _jsonable(messages: list[dict[str, Any]]) -> list[Any]:
     return out
 
 
+def make_agent(case: Case, claude: Any, reminx: ReminxClient, model: str, effort: str,
+               on_event: Any = None) -> Agent:
+    """Alert cases (extra["alerts"]) get the CLI setup: propose_price_alert is on, nothing can be saved or sent."""
+    alerts = AlertContext(chat_id=EVAL_CHAT_ID) if case.extra.get("alerts") else None
+    return Agent(claude, reminx, model, effort=effort, on_event=on_event, alerts=alerts)
+
+
 def grade(case: Case, ans: Answer) -> dict[str, bool]:
     checks = {"finished": ans.stop_reason == "end_turn",
               "grounded": not unmatched_numbers(ans, case.question)}
@@ -111,7 +125,7 @@ def answer_from_row(row: dict[str, Any]) -> Answer:
 
 def rescore(run_dir: Path) -> None:
     """Grade the saved answers again with the current checks. No API calls."""
-    by_id = {c.id: c for c in CASES}
+    by_id = {c.id: c for c in CASES + HELDOUT}
     rows = [json.loads(line) for line in open(run_dir / "results.jsonl")]
     errors = [json.loads(line) for line in open(run_dir / "errors.jsonl")]
     for r in rows:
@@ -120,7 +134,7 @@ def rescore(run_dir: Path) -> None:
         r["pass"] = all(r["checks"].values())
         r["unmatched_numbers"] = unmatched_numbers(ans, r["question"])
     reps = max(r["rep"] for r in rows) + 1
-    text = report(rows, errors, rows[0]["model"], rows[0]["effort"], reps)
+    text = report(rows, errors, rows[0]["model"], rows[0]["effort"], reps, rows[0].get("set", "dev"))
     (run_dir / "report_rescored.md").write_text(text)
     print(text)
 
@@ -135,21 +149,23 @@ def wilson(k: int, n: int) -> tuple[float, float]:
     return (max(0.0, c - h), min(1.0, c + h))
 
 
-def run(model: str, effort: str, reps: int, only: list[str] | None, stream: bool = False) -> Path:
+def run(model: str, effort: str, reps: int, only: list[str] | None, stream: bool = False,
+        case_set: str = "dev") -> Path:
     """stream=True: the loop streams each model pass (the agent service path, M5 phase 2)."""
     cfg = config.load()
     claude = anthropic.Anthropic()
-    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + f"-{model}-{effort}" + ("-stream" if stream else "")
+    run_id = (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + f"-{case_set}-{model}-{effort}"
+              + ("-stream" if stream else ""))
     out = Path(__file__).parent / "out" / run_id
     out.mkdir(parents=True)
-    cases = [c for c in CASES if not only or c.id in only]
+    cases = [c for c in SETS[case_set] if not only or c.id in only]
     clients = {env: reminx_for(env, cfg) for env in {c.env for c in cases}}
     rows, errors = [], []
     for rep in range(reps):
         for case in cases:
             pieces: list[str] = []
             on_event = (lambda kind, data: pieces.append(data["text"]) if kind == "text" else None) if stream else None
-            agent = Agent(claude, clients[case.env], model, effort=effort, on_event=on_event)
+            agent = make_agent(case, claude, clients[case.env], model, effort, on_event)
             start = time.monotonic()
             try:
                 ans = agent.ask(case.question)
@@ -164,7 +180,8 @@ def run(model: str, effort: str, reps: int, only: list[str] | None, stream: bool
                 continue
             checks = grade(case, ans)
             row = {
-                "case": case.id, "tag": case.tag, "env": case.env, "rep": rep, "model": model, "effort": effort,
+                "case": case.id, "set": case_set, "tag": case.tag, "env": case.env, "rep": rep, "model": model,
+                "effort": effort, "alerts": bool(case.extra.get("alerts")),
                 "question": case.question, "answer": ans.text, "stop_reason": ans.stop_reason,
                 "status": "truncated" if ans.stop_reason == "max_tokens" else "ok",
                 "pass": all(checks.values()), "checks": checks,
@@ -188,16 +205,17 @@ def run(model: str, effort: str, reps: int, only: list[str] | None, stream: bool
     with open(out / "errors.jsonl", "w") as f:
         for e in errors:
             f.write(json.dumps(e) + "\n")
-    (out / "report.md").write_text(report(rows, errors, model, effort, reps))
+    (out / "report.md").write_text(report(rows, errors, model, effort, reps, case_set))
     print("\n" + (out / "report.md").read_text())
     return out
 
 
-def report(rows: list[dict[str, Any]], errors: list[dict[str, Any]], model: str, effort: str, reps: int) -> str:
+def report(rows: list[dict[str, Any]], errors: list[dict[str, Any]], model: str, effort: str, reps: int,
+           case_set: str = "dev") -> str:
     n, k = len(rows), sum(r["pass"] for r in rows)
     lo, hi = wilson(k, n)
     cost = sum(r["cost_usd"] for r in rows)
-    lines = [f"# Eval report: {model}, effort {effort}, {reps} rep(s)", "",
+    lines = [f"# Eval report ({case_set} set): {model}, effort {effort}, {reps} rep(s)", "",
              f"- Pass rate: **{k}/{n} = {100 * k / max(n, 1):.0f} %** (95 % interval {100 * lo:.0f}–{100 * hi:.0f} %)",
              f"- Not scored (errors): {len(errors)}",
              f"- Cost: ${cost:.4f} total, ${cost / max(n, 1):.4f} per question (model only; no judge)",
@@ -230,10 +248,12 @@ if __name__ == "__main__":
     ap.add_argument("--effort", default="medium", choices=["low", "medium", "high"])
     ap.add_argument("--reps", type=int, default=2)
     ap.add_argument("--only", nargs="*")
+    ap.add_argument("--set", dest="case_set", default="dev", choices=sorted(SETS),
+                    help="dev (used to tune the agent) or heldout (run without changes; see evals/heldout.py).")
     ap.add_argument("--rescore", help="Grade a saved run folder again (no API calls).")
     ap.add_argument("--stream", action="store_true", help="Stream each model pass (agent service path).")
     a = ap.parse_args()
     if a.rescore:
         rescore(Path(a.rescore))
         raise SystemExit(0)
-    run(a.model or config.load().model, a.effort, a.reps, a.only, stream=a.stream)
+    run(a.model or config.load().model, a.effort, a.reps, a.only, stream=a.stream, case_set=a.case_set)
