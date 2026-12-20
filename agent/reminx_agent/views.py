@@ -149,7 +149,8 @@ def visuals(client: ReminxClient, calls: list[ToolCall], question: str, answer: 
             base = next(r for r in rows if r.get("provider_name") == provider)
             for row in rows:
                 # Bank payouts are estimates with a range. Do not show them as a difference.
-                if row is base or "bank_id" in row:
+                # Other methods of the named provider would compare it with itself.
+                if row.get("provider_name") == provider or "bank_id" in row:
                     continue
                 if Decimal(row["sender_total"]) == Decimal(base["sender_total"]):
                     difference = Decimal(row["recipient_amount"]) - Decimal(base["recipient_amount"])

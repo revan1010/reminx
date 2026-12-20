@@ -475,6 +475,8 @@ def test_comparison_differences_for_same_spend_only():
     assert any(row.get("difference", {}).get("provider") == "Wise" for row in rows)
     banks = [r for r in rows if "bank_id" in r]
     assert banks and all("difference" not in r for r in banks)
+    wise = [r for r in rows if r.get("provider_name") == "Wise"]
+    assert len(wise) > 1 and all("difference" not in r for r in wise)
 
 
 def test_comparison_difference_needs_whole_provider_name():
