@@ -147,11 +147,15 @@ cd agent && uv run python -m evals.run_evals --reps 2
 | Set | File | Cases | Use |
 |---|---|---|---|
 | dev | `evals/cases.py` | 25 | The prompt and the checks were tuned against it (first run 2026-12-17, rescored after a check change). |
-| heldout | `evals/heldout.py` | 21 (12 deliberate failure cases, 5 price-alert cases) | Written 2026-12-19, after the tuning. Committed before its first run. |
+| heldout | `evals/heldout.py` | 21 (12 deliberate failure cases, 5 price-alert cases) | Written 2026-12-19, after the tuning. **Not committed before its first run** (see below). |
 
 ```bash
 cd agent && uv run python -m evals.run_evals --set heldout --reps 2
 ```
+
+**Timing (correction, 2026-12-20):** the plan was to commit `evals/heldout.py` before its first run, and its docstring still says so. That did not happen: the first run (`evals/out/20261220T012511Z-heldout-claude-haiku-5-5-medium`) started at 2026-12-20 01:25:11 UTC, and the files were committed after it, unchanged, in `93b2cd1`. The SHA-256 of `evals/heldout.py` was computed after the run and before the commit, with no edit between, and it equals the committed file: `800b2218c58f0591d58c14cf5fb1a6ce00d8442b0f69bb8c64ecf10d737c1779`. Limit: the runner did not record this hash at run time, so this is evidence, not proof, that the cases did not change. The saved `results.jsonl` holds every question as it ran, which a reviewer can compare with the file. The docstring is left as it is, so that this hash stays valid.
+
+First held-out result: **38/42 = 90 %** (95 % interval 78–96 %), $0.0557, Haiku 5.5, 2 reps. Dev set for comparison: 49/50 = 98 % (90–100 %).
 
 Freeze rule (also in `evals/heldout.py`): after the first held-out run, do not change the agent, prompt, tools or held-out checks because of its results. Report the first number. A check that fails a correct answer may be fixed only with a written reason and a `--rescore`; report both numbers. Alert cases get `propose_price_alert` with a fake chat id; the runner never approves, saves or sends. With Haiku 5.5, 21 × 2 costs about $0.05.
 
