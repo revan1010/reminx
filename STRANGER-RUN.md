@@ -64,14 +64,16 @@ After the fix in commit `c73d2d3`, a new clone with a new empty cache downloaded
 | # | Finding | Source | Change |
 |---|---|---|---|
 | F1 | uv picked Python 3.15.3 on a machine without Python 3.12; the READMEs say 3.12 | section 3 | **Changed** in `c73d2d3`: `agent/.python-version` pins 3.12. Re-tested. |
-| A1 | The README says "Use … Python 3.12"; a new person can think they must install it. It does not say that uv installs it. | section 2 | Not changed yet |
-| A2 | The README does not show `git clone` and `cd reminx` | section 2 | Not changed yet |
-| A3 | "Keep `ingestion/src/config.ts` for the quote amount test" is unclear to a new person | section 2 | Not changed yet |
-| A4 | "preview" after `approve` is unclear; the message template shows `{recipient_amount}` placeholders that look like a bug | section 2 | Not changed yet |
-| A5 | The form calls the flagged number "made up", but it is correct arithmetic that is not in the data | section 2 | Not changed yet |
+| A1 | The README says "Use … Python 3.12"; a new person can think they must install it. It does not say that uv installs it. | section 2 | **Changed** in `d7475e9`: "You do not need to install Python: uv downloads Python 3.12" |
+| A2 | The README does not show `git clone` and `cd reminx` | section 2 | **Changed** in `d7475e9`: both lines added before `cd agent` |
+| A3 | "Keep `ingestion/src/config.ts` for the quote amount test" is unclear to a new person | section 2 | **Changed** in `d7475e9`: "Clone the whole repository … one agent test reads a file in `ingestion/`" |
+| A4 | "preview" after `approve` is unclear; the message template shows `{recipient_amount}` placeholders that look like a bug | section 2 | **Changed** in `d7475e9`: the README explains both. The demo output itself is not changed (owner decision). |
+| A5 | The form calls the flagged number "made up", but it is correct arithmetic that is not in the data | section 2 | **Changed** in `d7475e9`, in the form and in the README text before the failure commands |
 | A6 | The commit blank in the form was empty | section 2 | Owner: give the commit in the message to the tester |
 
-**OWNER:** decide which of A1–A5 to change, and record the commit hashes here.
+Re-test after `d7475e9`: Claude ran the new README command block from a fresh GitHub clone (commit `3a907d8`, same
+commands) with an empty uv cache on 2026-12-20: `uv sync --locked` succeeded, 268 tests passed, and the demo ran.
+This re-test checked the commands, not whether the new wording is clearer for a person.
 
 ## 5. What these tests cannot show
 
