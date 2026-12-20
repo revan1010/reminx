@@ -5,16 +5,23 @@
 
 Commands in the chat: /new (start again), /quit.
 Each answer ends with one line: model passes, tool calls, tokens, cost, time.
+
+With TELEGRAM_CHAT_ID set, the agent can propose price alerts. After the answer, this code shows
+each proposal and its SHA-256, and the person types approve, refuse or defer (the human gate,
+docs/final-project/gate-contract.md). The model never creates an alert itself.
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
+from datetime import datetime, timezone
+from typing import Callable
 
 import anthropic
 
 from . import config
+from .alerts import DECISIONS, AlertContext, AlertStore, GateError, Proposal, render
 from .fallback import claude_error_reason, plain_answer
 from .loop import Agent, Answer, Usage
 from .tools import ReminxClient
@@ -49,6 +56,35 @@ def ask_once(agent: Agent, question: str) -> Answer | None:
     return None
 
 
+def gate(proposals: list[Proposal], store: AlertStore, read: Callable[[str], str] = input,
+         now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> list[str]:
+    """Show each proposal and record the person's decision. End of input counts as defer."""
+    done = []
+    for p in proposals:
+        print(render(p))
+        shown = p.sha256  # the hash of what was just printed
+        while True:
+            try:
+                answer = read("Decision (approve / refuse / defer): ").strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                print()
+                answer = "defer"
+            if answer in DECISIONS:
+                break
+            print("Type approve, refuse or defer.")
+        try:
+            store.decide(p, shown, answer, now=now())
+        except GateError as e:
+            print(e)
+            done.append("rejected")
+            continue
+        print({"approve": f"Alert saved ({shown[:16]}). Run `python -m reminx_agent.alerts check` to check it.",
+               "refuse": "Refused. Nothing was saved.",
+               "defer": "Deferred. Nothing was saved. Ask again later for a new proposal with fresh data."}[answer])
+        done.append(answer)
+    return done
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Reminx agent (read-only).")
     parser.add_argument("--ask", action="append", help="Ask this question (repeat for a follow-up), then exit.")
@@ -59,7 +95,9 @@ def main(argv: list[str] | None = None) -> int:
     cfg = config.load()
     model = args.model or cfg.model
     reminx = ReminxClient(cfg.api_url, cfg.http_timeout_s)
-    agent = Agent(anthropic.Anthropic(), reminx, model, effort=args.effort)
+    alerts = AlertContext(chat_id=cfg.telegram_chat_id) if cfg.telegram_chat_id else None
+    store = AlertStore(cfg.state_dir)
+    agent = Agent(anthropic.Anthropic(), reminx, model, effort=args.effort, alerts=alerts)
     total = Usage()
     asked = 0
 
@@ -68,11 +106,15 @@ def main(argv: list[str] | None = None) -> int:
         ans = ask_once(agent, question)
         asked += 1
         if ans is None:
+            agent.proposals.clear()  # a failed question shows no proposal
             return
         for f in ("input", "output", "cache_write", "cache_read"):
             setattr(total, f, getattr(total, f) + getattr(ans.usage, f))
         print(ans.text)
         print(stats_line(ans, model))
+        if agent.proposals:
+            gate(agent.proposals, store)
+            agent.proposals.clear()
 
     if args.ask:
         for q in args.ask:
@@ -81,7 +123,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\nTotal: {asked} questions, ${total.cost_usd(model):.4f}")
         return 0
 
-    print(f"Reminx agent ({model}). Read-only. /new starts again, /quit ends.")
+    mode = "price alerts on (human gate)" if alerts else "read-only"
+    print(f"Reminx agent ({model}). {mode}. /new starts again, /quit ends.")
     while True:
         try:
             q = input("\n> ").strip()

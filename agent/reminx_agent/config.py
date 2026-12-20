@@ -16,24 +16,32 @@ class Config:
     daily_budget_usd: float = 0.50
     host: str = "::"
     port: int = 8000
+    # Price alerts (CLI and `alerts` command only). The token is never printed.
+    telegram_bot_token: str = field(default="", repr=False)
+    telegram_chat_id: str = ""
+    telegram_allowed_chat_ids: tuple[str, ...] = ()
+    state_dir: str = ""
 
 
-ENV_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
+AGENT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ENV_FILE = os.path.join(AGENT_DIR, ".env")
+DEFAULT_STATE_DIR = os.path.join(AGENT_DIR, "state")
+ENV_FILE_KEYS = ("ANTHROPIC_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_ALLOWED_CHAT_IDS")
 
 
 def load_env_file(path: str = ENV_FILE) -> None:
-    """Put ANTHROPIC_API_KEY from agent/.env into the environment, if it is not set.
+    """Put the keys in ENV_FILE_KEYS from agent/.env into the environment, if they are not set.
 
-    The value is never printed or logged. Git ignores .env files.
+    The values are never printed or logged. Git ignores .env files.
     """
-    if os.environ.get("ANTHROPIC_API_KEY") or not os.path.isfile(path):
+    if not os.path.isfile(path):
         return
     with open(path, encoding="utf-8") as f:
         for line in f:
             key, sep, value = line.strip().partition("=")
-            if sep and key.strip() == "ANTHROPIC_API_KEY":
-                os.environ["ANTHROPIC_API_KEY"] = value.strip().strip("'\"")
-                return
+            key = key.strip()
+            if sep and key in ENV_FILE_KEYS and not os.environ.get(key):
+                os.environ[key] = value.strip().strip("'\"")
 
 
 def load() -> Config:
@@ -46,4 +54,9 @@ def load() -> Config:
         daily_budget_usd=float(os.environ.get("AGENT_DAILY_BUDGET_USD", "0.50")),
         host=os.environ.get("HOST", "::"),
         port=int(os.environ.get("PORT", "8000")),
+        telegram_bot_token=os.environ.get("TELEGRAM_BOT_TOKEN", ""),
+        telegram_chat_id=os.environ.get("TELEGRAM_CHAT_ID", "").strip(),
+        telegram_allowed_chat_ids=tuple(c.strip() for c in os.environ.get("TELEGRAM_ALLOWED_CHAT_IDS", "").split(",")
+                                        if c.strip()),
+        state_dir=os.environ.get("REMINX_STATE_DIR", DEFAULT_STATE_DIR),
     )

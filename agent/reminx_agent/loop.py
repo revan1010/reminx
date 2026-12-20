@@ -21,6 +21,8 @@ from typing import Any, Callable
 
 import anthropic
 
+from . import alerts as alert_mod
+from . import policy
 from .prompt import SYSTEM_PROMPT
 from .tools import TOOLS, ReminxClient, ToolError, run_tool
 
@@ -88,7 +90,8 @@ class Answer:
 class Agent:
     def __init__(self, claude: anthropic.Anthropic, reminx: ReminxClient, model: str, effort: str = "medium",
                  clock: Callable[[], float] = time.monotonic,
-                 on_event: Callable[[str, dict[str, Any]], None] | None = None):
+                 on_event: Callable[[str, dict[str, Any]], None] | None = None,
+                 alerts: alert_mod.AlertContext | None = None):
         if model not in PRICES:
             raise ValueError(f"unknown model {model}")
         self.claude = claude
@@ -99,13 +102,22 @@ class Agent:
         self.clock = clock
         self.last_compare: dict[str, Any] | None = None  # input of the last good compare_routes call
         self.on_event = on_event
+        # Price alerts (CLI only). The model gets only read tools, plus propose_price_alert when this is set.
+        self.alerts = alerts
+        self.proposals: list[alert_mod.Proposal] = []  # built by propose_price_alert; the CLI asks the person
+        names = set(policy.model_tools(alerts_enabled=alerts is not None))
+        self.tools = [t for t in TOOLS if t["name"] in names]
+        self.system = SYSTEM_PROMPT
+        if alerts is not None:
+            self.tools.append(alert_mod.PROPOSE_TOOL)
+            self.system = SYSTEM_PROMPT + alert_mod.ALERT_PROMPT
 
     def _create(self, timeout_s: float) -> Any:
         kwargs: dict[str, Any] = dict(
             model=self.model,
             max_tokens=MAX_TOKENS,
-            system=SYSTEM_PROMPT,
-            tools=TOOLS,
+            system=self.system,
+            tools=self.tools,
             messages=self.messages,
             cache_control={"type": "ephemeral"},
             thinking={"type": "adaptive"},
@@ -131,7 +143,19 @@ class Agent:
     def _run_one(self, block: Any) -> tuple[ToolCall, dict[str, Any]]:
         self._emit("tool", {"name": block.name, "status": "start"})
         try:
-            data = run_tool(self.reminx, block.name, block.input)
+            try:
+                policy.check_model_call(block.name, alerts_enabled=self.alerts is not None)
+            except policy.PolicyError as e:
+                raise ToolError(str(e)) from None
+            if block.name == "propose_price_alert":
+                assert self.alerts is not None
+                p = alert_mod.build_proposal(self.reminx, block.input, chat_id=self.alerts.chat_id,
+                                             now=self.alerts.now())
+                self.proposals.append(p)  # list.append is atomic; tool threads may call it
+                data = {"proposal": p.data, "sha256": p.sha256,
+                        "status": "Waiting for the person: approve, refuse or defer. Nothing is saved or sent yet."}
+            else:
+                data = run_tool(self.reminx, block.name, block.input)
             result = json.dumps(data, separators=(",", ":"))
             is_error = False
             if block.name == "compare_routes":

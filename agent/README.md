@@ -1,6 +1,6 @@
 # Reminx agent (M5)
 
-A read-only Python agent that answers remittance questions with Reminx data. Plan: [`docs/m5-plan.md`](../docs/m5-plan.md).
+A Python agent that answers remittance questions with Reminx data. It is read-only, except for price alerts that a person approves at a gate (CLI only, see below). Plan: [`docs/m5-plan.md`](../docs/m5-plan.md).
 
 Status: **phase 1 done** (steps 5a–5c: tools, manual loop, limits, plain fallback answer, terminal chat, evals). First eval run: 49/50 (98 %) on Haiku 5.5. **Phase 2 done** (2026-12-17): the agent service `server.py` runs on Railway (service `agent`, private network only), behind the Go endpoint `POST /v1/agent/chat`.
 
@@ -23,6 +23,37 @@ cd agent && uv run python -m reminx_agent.cli --ask "Cheapest way to send $200 t
 ```
 
 In the chat: `/new` starts again, `/quit` ends. Each answer ends with one line: model passes, tools, tokens, cost and time. With Haiku 5.5 one question costs about $0.001–0.002.
+
+## Price alerts with a human gate (CLI only)
+
+Contract: [`docs/final-project/gate-contract.md`](../docs/final-project/gate-contract.md). Tests: `tests/test_alerts.py` (written before the code), `tests/test_cli_gate.py` (written after).
+
+1. Owner setup (once): create a Telegram bot with @BotFather, send `/start` to it from a test account, and put these lines in `agent/.env` (git-ignored, never printed):
+   ```
+   TELEGRAM_BOT_TOKEN=...
+   TELEGRAM_CHAT_ID=...
+   TELEGRAM_ALLOWED_CHAT_IDS=...
+   ```
+   Without `TELEGRAM_CHAT_ID`, the chat stays read-only.
+2. In the chat, ask for an alert, for example "Tell me when Wise gives at least 2000 MXN for $100 to Mexico." The agent calls `propose_price_alert`, which saves nothing and sends nothing.
+3. After the answer, the CLI shows the full proposal and its SHA-256. Type `approve`, `refuse` or `defer`. Only `approve` with the shown hash saves the alert. End of input counts as `defer`.
+4. Check the alerts (reads Reminx; sends at most one message per alert):
+   ```bash
+   cd agent && uv run python -m reminx_agent.alerts list
+   ```
+   ```bash
+   cd agent && uv run python -m reminx_agent.alerts check --dry-run
+   ```
+   ```bash
+   cd agent && uv run python -m reminx_agent.alerts check
+   ```
+   `--dry-run` writes the message to `state/outbox/` and sends nothing.
+
+State: `agent/state/` (git-ignored, change with `REMINX_STATE_DIR`): `alerts.jsonl` (alerts, status and check lines) and `decisions.jsonl` (every decision, with hash). Both are append-only.
+
+Policy (`reminx_agent/policy.py`): the model gets only `read` tools, plus `propose_price_alert` in the CLI. The `write` and `send` actions are code paths after a human decision; a model call to them returns an error. The deployed service does not get the propose tool.
+
+Not done: the check runs only when you start it (no scheduler), and the agent is not told the decision in the next question.
 
 ## Agent service (phase 2, `server.py`)
 
