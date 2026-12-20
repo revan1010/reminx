@@ -10,6 +10,7 @@ export type ChatEvent =
   | { kind: "text"; text: string }
   | {
       kind: "done";
+      history?: import("./chat").ChatHistory | null;
       comparison?: import("./chat").ChatComparison | null;
       text: string;
       stop_reason: string | null;

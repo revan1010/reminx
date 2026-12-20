@@ -243,9 +243,56 @@ it("keeps a direct quote visible alongside better estimates and opens the matchi
   expect(paths).toHaveTextContent("Stablecoin estimate");
   expect(paths).toHaveTextContent("CoinbaseEthereumCoinDCX");
   expect(paths.querySelectorAll("details")).toHaveLength(3);
-  fireEvent.click(screen.getByText("Show 1 more options"));
+  fireEvent.click(screen.getByText("Show 1 more option"));
   expect(paths).toHaveTextContent("USDT");
   fireEvent.click(screen.getByText(/View on dashboard/));
   expect(location.search).toBe("?corridor=US-IN&amount=500");
   expect(onDashboard).toHaveBeenCalledOnce();
+});
+
+const usdc = {
+  sender_total:"500",recipient_amount:"48907.17",effective_rate:"97.81",flags:["estimated"],
+  asset:"USDC",chain:"ethereum",offramp:"coindcx",funding_method:"ach",fees_checked_on:"2026-03-03",
+  timing:{summary:"1–3 days",funding:"1–3 days",network:"3 min",payout:"5–30 min"},
+  legs:[{leg:"onramp",venue:"coinbase",fee:"0",fee_currency:"USD"}],
+};
+const snapshot = {amount:"500",currency:"INR",corridor:"US-IN",checked_at:"2026-12-20T17:00:00Z",filtered:false};
+
+it.each([
+  ["flow","Buy USDC","How it moves"], ["fees","Coinbase fee","Rates and fees"],
+  ["time","5–30 min","Estimated timing"], ["recipient","Unverified","Recipient checklist"],
+] as const)("renders a single %s view and reviews follow-ups locally", async (view,detail,title) => {
+  const stream = fakeStream([{...DONE,comparison:{...snapshot,view,rows:[usdc]}} as ChatEvent]);
+  render(<Chat stream={stream}/>);
+  fireEvent.click(screen.getAllByRole("button",{name:/cheapest way/})[0]!);
+  fireEvent.click(screen.getByRole("button",{name:"Approve"}));
+  expect(await screen.findByRole("region",{name:title})).toHaveTextContent(detail);
+  expect(screen.queryByText(/Selected routes/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:view === "flow" ? "Fees" : "How it works"}));
+  expect(screen.getByRole("region",{name:"Review request"})).toHaveTextContent("USDC via ACH for 500.00 USD to India");
+  expect(stream).toHaveBeenCalledTimes(1);
+});
+
+it("includes Wise when requested and translates AC into a bank account", async () => {
+  const {PaymentPaths} = await import("@/components/PaymentPaths");
+  const direct = {sender_total:"500",recipient_amount:"45944",effective_rate:"91.88",flags:[],
+    provider_name:"Western Union",pay_in_method:"AC",pay_in:"bank_account",pay_out:"bank_deposit",
+    fee:"0",fee_currency:"USD",observed_at:snapshot.checked_at};
+  render(<PaymentPaths question="Anything cheaper than Wise?" data={{...snapshot,rows:[
+    usdc,{...usdc,funding_method:"card"},{...usdc,asset:"USDT"},direct,{...direct,provider_name:"Wise"},
+  ]}}/>);
+  expect(screen.getByText("USDC")).toBeInTheDocument();
+  expect(screen.getAllByText("Bank account")).toHaveLength(2);
+  expect(screen.getByRole("region")).toHaveTextContent("Wise");
+  expect(screen.getByRole("region")).toHaveTextContent("Western Union");
+});
+
+it("shows the actual low and high on a history follow-up", async () => {
+  const point = {recipient_amount:"45000",observed_at:snapshot.checked_at};
+  const {PayoutRange} = await import("@/components/RouteFocus");
+  render(<PayoutRange data={{...snapshot,partial:true,from:snapshot.checked_at,to:snapshot.checked_at,
+    series:[{provider_name:"Wise",receive_currency:"INR",pay_in:"bank_account",pay_out:"bank_deposit",
+      points:2,last:point,lowest:point,highest:{...point,recipient_amount:"46000"}}]}}/>);
+  expect(screen.getByRole("region")).toHaveTextContent("High 46,000.00");
+  expect(screen.getByText("Partial history")).toBeInTheDocument();
 });

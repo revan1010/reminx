@@ -23,7 +23,6 @@ import threading
 import time
 import uuid
 from datetime import date, datetime, timezone
-from decimal import Decimal
 from typing import Any, AsyncIterator, Callable
 
 import anthropic
@@ -34,7 +33,8 @@ from starlette.routing import Route
 
 from . import config
 from .fallback import claude_error_reason, find_request, plain_answer
-from .loop import Agent, ToolCall
+from .loop import Agent
+from .views import comparison_cards, history_view, presentation
 from .prompt import WEB_PROMPT
 from .tools import ReminxClient
 
@@ -140,28 +140,6 @@ def _fallback_text(reminx: ReminxClient, msgs: list[dict[str, str]]) -> str:
         return "The AI model is not available now, and the plain results could not be made."
 
 
-def comparison_cards(calls: list[ToolCall]) -> dict[str, Any] | None:
-    """Use the exact comparison behind this turn, never the current dashboard selection."""
-    for call in reversed(calls):
-        if call.name != "compare_routes":
-            continue
-        if call.is_error:
-            return None
-        data = json.loads(call.result)
-        rows = list(data["results"])
-        filtered = bool(call.args.get("pay_in") or call.args.get("pay_out"))
-        if not filtered:
-            for group in ("routes", "banks"):
-                rows.extend(data.get(group, {}).get("results", []))
-        currency = next((row["receive_currency"] for row in rows if row.get("receive_currency")), None)
-        if not rows or not currency:
-            return None
-        rows.sort(key=lambda row: Decimal(row["effective_rate"]), reverse=True)
-        return {"corridor": data["corridor"], "amount": data["amount"], "currency": currency,
-                "checked_at": data["checked_at"], "rows": rows, "filtered": filtered}
-    return None
-
-
 def create_app(*, token: str, model: str, budget: DailyBudget, claude: Any, reminx: ReminxClient,
                clock: Callable[[], float] = time.monotonic) -> Starlette:
     if not token:
@@ -175,8 +153,13 @@ def create_app(*, token: str, model: str, budget: DailyBudget, claude: Any, remi
         record: dict[str, Any] = {"request_id": request_id, "model": model, "user_messages":
                                   sum(m["role"] == "user" for m in msgs)}
         try:
-            agent = Agent(claude, reminx, model, on_event=emit)
-            agent.system += WEB_PROMPT
+            def forward(kind: str, data: dict[str, Any]) -> None:
+                if kind == "text":
+                    data = {"text": presentation(data["text"])[2]}
+                emit(kind, data)
+
+            agent = Agent(claude, reminx, model, on_event=forward)
+            agent.system = WEB_PROMPT
             agent.messages = [{"role": m["role"], "content": [{"type": "text", "text": m["content"]}]}
                               for m in msgs[:-1]]
             try:
@@ -203,7 +186,11 @@ def create_app(*, token: str, model: str, budget: DailyBudget, claude: Any, remi
                      "grounding": {"status": ans.grounding.status, "first": len(ans.grounding.first),
                                    "final": len(ans.grounding.final)}}
             record.update(outcome="answer", **stats)
-            emit("done", {"comparison": comparison_cards(ans.tool_calls), "text": ans.text, "model": model, "request_id": request_id, **stats})
+            view, focus, answer = presentation(ans.text)
+            comparison = comparison_cards(ans.tool_calls, view, focus)
+            history = history_view(ans.tool_calls) if view == "history" else None
+            emit("done", {"comparison": comparison, "history": history, "text": answer,
+                          "model": model, "request_id": request_id, **stats})
         except Exception as e:  # a bug: say so, log the type only
             record.update(outcome="internal_error", error=type(e).__name__)
             emit("error", {"code": "internal", "message": "The agent had an internal error.",

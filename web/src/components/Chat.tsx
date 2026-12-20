@@ -1,6 +1,7 @@
 "use client";
 // Step 6d: chat with the Reminx agent (POST /v1/agent/chat, SSE).
 import { useEffect, useRef, useState } from "react";
+import { PayoutRange } from "./RouteFocus";
 import { PaymentPaths } from "./PaymentPaths";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -43,7 +44,7 @@ export function Chat({ stream = streamChat, comparison, onDashboard }: Props) {
 
   // Keep the newest text in view.
   const lastAnswer = turns.at(-1)?.answer;
-  const lastCards = turns.at(-1)?.comparison;
+  const lastCards = turns.at(-1)?.comparison ?? turns.at(-1)?.history;
   useEffect(() => {
     const el = logRef.current;
     if (!el) return;
@@ -82,7 +83,7 @@ export function Chat({ stream = streamChat, comparison, onDashboard }: Props) {
       if (ev.kind === "tool") update(id, () => ({ tool: ev.status === "start" ? ev.name : null }));
       else if (ev.kind === "text") update(id, (t) => ({ answer: t.answer + ev.text, tool: null }));
       else if (ev.kind === "done")
-        update(id, () => ({ answer: ev.text, comparison: ev.comparison, status: "done", tool: null, meta: { seconds: ev.seconds, model: ev.model } }));
+        update(id, () => ({ answer: ev.text, comparison: ev.comparison, history: ev.history, status: "done", tool: null, meta: { seconds: ev.seconds, model: ev.model } }));
       else if (ev.kind === "fallback") update(id, () => ({ answer: ev.text, status: "fallback", tool: null }));
       else if (ev.kind === "error") update(id, () => ({ status: "error", tool: null, error: chatErrorText(ev.code) }));
     };
@@ -184,7 +185,14 @@ export function Chat({ stream = streamChat, comparison, onDashboard }: Props) {
               )}
               {t.status === "stopped" && <p className={styles.note}>Stopped.</p>}
               {t.status === "error" && <p className={styles.error}>{t.error}</p>}
-              {t.comparison && <PaymentPaths data={t.comparison} onDashboard={onDashboard}/>}
+              {t.comparison && <PaymentPaths question={t.question} data={t.comparison} onDashboard={onDashboard}/>}
+              {t.history && <PayoutRange data={t.history}/>}
+              {t === turns.at(-1) && t.comparison && !draft && left > 0 && (
+                <div className={styles.suggestions}>
+                  {followUps(t.comparison).map(([label,query]) =>
+                    <button key={label} type="button" onClick={() => ask(query)}>{label}</button>)}
+                </div>
+              )}
               {t.meta && (
                 <p className={styles.meta}>
                   Answer in {t.meta.seconds.toFixed(0)} s{t.meta.model ? ` by ${modelName(t.meta.model)}` : ""}.
@@ -243,6 +251,21 @@ export function Chat({ stream = streamChat, comparison, onDashboard }: Props) {
   );
 }
 
+function followUps(data: NonNullable<Turn["comparison"]>): [string,string][] {
+  const row = data.rows[0];
+  if (!row) return [];
+  const name = "asset" in row ? row.asset + " via " + row.funding_method.toUpperCase() :
+    "provider_name" in row ? row.provider_name : row.name;
+  const subject = name + " for " + formatMoney(data.amount, "USD") + " to " + countryInSentence(data.corridor.slice(3));
+  const questions: [string,string,string][] = [
+    ["flow","How it works","How does the money move with " + subject + "?"],
+    ["fees","Fees","What fees apply to " + subject + "?"],
+    ["time","Timing","How long does it take with " + subject + "?"],
+    ["recipient","Recipient setup","What does the recipient need for " + subject + "?"],
+  ];
+  return questions.filter(([view]) => view !== data.view).slice(0,3).map(([,label,query]) => [label,query]);
+}
+
 function modelName(model: string): string {
   const m = /^claude-([a-z]+)-(\d+)-(\d+)/.exec(model);
   return m ? `Claude ${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)} ${m[2]}.${m[3]}` : model;
@@ -285,12 +308,11 @@ function RequestReview({messages, onDecision}: {
         <dt>Destination country</dt><dd>{fields.country}</dd>
         <dt>Delivery method</dt><dd>{fields.method}</dd>
       </dl>
-      <p>Check these details against your question. Edit the text if a detail is missing or incorrect.</p>
+      <p>Edit your question if these details look wrong.</p>
       <h4>Data sources</h4>
-      <p>Reminx may read provider quotes, price history, exchange rates, network fees and bank estimates.</p>
+      <p>Provider quotes, price history, rates, network fees and bank estimates.</p>
       <h4>Information sent</h4>
-      <p>Reminx sends this question, the included chat history and tool results to Anthropic (Claude).
-        The agent can request comparison data. It cannot move money or send an alert.</p>
+      <p>Anthropic (Claude) receives your question, included history and tool results. Reminx cannot move money or send alerts.</p>
       {messages.length > 1 && <details>
         <summary>Included chat history ({messages.length - 1} messages)</summary>
         {messages.slice(0,-1).map((m,i) => <p key={i}><strong>{m.role === "user" ? "You" : "Reminx"}</strong> {m.content}</p>)}

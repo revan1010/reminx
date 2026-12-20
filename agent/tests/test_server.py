@@ -348,3 +348,34 @@ def test_chat_comparison_uses_tool_snapshot(filtered):
     assert any("bank_id" in row for row in rows) is not filtered
     rates = [float(row["effective_rate"]) for row in rows]
     assert rates == sorted(rates, reverse=True)
+
+
+@pytest.mark.parametrize("tag,expected", [
+    ("flow:USDC:ach", "flow"), ("fees:USDC", "fees"), ("recipient:USDC", "recipient"),
+    ("time:USDC", "time"), ("time:USDC:card", None), ("text", None), ("fees:Unknown", None),
+])
+def test_focus_uses_only_matching_tool_rows_and_hides_tags(tag, expected):
+    client, _ = make(StreamClaude([
+        resp([tool_use("t1", "compare_routes", {"corridor":"US-MX", "amount":"100"})], "tool_use"),
+        resp([text(f"[{tag}]\nShort answer.")], "end_turn"),
+    ]))
+    output = events(chat(client, Q).text)
+    assert [d["text"] for k, d in output if k in ("text", "done")] == ["Short answer."] * 2
+    data = output[-1][1]["comparison"]
+    if expected is None:
+        assert data is None
+    else:
+        assert data["view"] == expected and len(data["rows"]) == 1
+        assert data["rows"][0]["asset"] == "USDC"
+
+
+def test_history_view_uses_observed_values():
+    from .fakes import quote
+    api = FakeAPI(lambda req: json_response({"data": [quote(1)], "next_cursor": None}))
+    client, _ = make(StreamClaude([
+        resp([tool_use("t1", "get_quote_history", {"corridor": "US-MX", "amount": "100"})], "tool_use"),
+        resp([text("[history]\nOne observation.")], "end_turn"),
+    ]), api=api)
+    result = events(chat(client, Q).text)[-1][1]
+    assert result["comparison"] is None
+    assert result["history"]["series"][0]["last"]["recipient_amount"] == quote(1)["recipient_amount"]

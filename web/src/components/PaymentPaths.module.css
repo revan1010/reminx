@@ -18,3 +18,19 @@
 .path[open] .more:before {content:"− "}
 .info {border-top:1px solid var(--line); padding:10px 12px; display:grid; gap:4px}
 .paths button {padding:4px 0}
+.focus {border:1px solid var(--line-strong); border-radius:12px; background:var(--panel); padding:14px; display:grid; gap:10px}
+.focus .brand {gap:8px}
+.focus summary {cursor:pointer; color:var(--link)}
+.focus details {font-size:.8rem; color:var(--muted)}
+.focus details div {margin-top:6px}
+.track {list-style:none; padding:0; margin:0}
+.track li,.total {display:flex; align-items:baseline; justify-content:space-between; gap:6px; flex-wrap:wrap; padding:8px 0}
+.track li span {color:var(--muted)}
+.track li b {margin-left:auto}
+.track[data-connected=true] li {padding-left:22px; position:relative}
+.track[data-connected=true] li:before {content:""; border:2px solid var(--accent); width:7px; height:7px; border-radius:50%; position:absolute; left:0; top:13px}
+.track[data-connected=true] li:not(:last-child):after {content:""; position:absolute; top:24px; bottom:-13px; border-left:1px solid var(--connector); left:5px}
+.track[data-connected=false] li + li {border-top:1px solid var(--line)}
+.total {background:var(--accent-bg); color:var(--accent); padding:10px; border-radius:6px}
+.scale {height:4px; margin:4px 6px; background:var(--line-strong); border-radius:2px; position:relative}
+.scale i {position:absolute; top:50%; transform:translate(-50%,-50%); background:var(--accent); width:11px; height:11px; border-radius:50%}

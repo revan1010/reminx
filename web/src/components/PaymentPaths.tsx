@@ -3,6 +3,7 @@ import type { ChatComparison, Payment } from "@/lib/chat";
 import { chainName, flagText, formatMoney, formatRate, formatUtcDateTime, methodText, venueName } from "@/lib/format";
 import { QUOTE_AMOUNTS } from "@/lib/types";
 import { writeSelection } from "@/lib/selection";
+import { RouteFocus, paymentName, payIn } from "./RouteFocus";
 import { Mark } from "./Mark";
 import styles from "./PaymentPaths.module.css";
 
@@ -13,13 +14,13 @@ function steps(row: Payment, currency: string) {
     chainName(row.chain), venueName(row.offramp), currency,
   ];
   if ("provider_name" in row) return [
-    methodText(row.pay_in_method || row.pay_in), row.provider_name, methodText(row.pay_out),
+    payIn(row), row.provider_name, methodText(row.pay_out),
   ];
   return ["USD", row.name, currency];
 }
 
 function Path({row, currency}: {row: Payment; currency: string}) {
-  const name = "asset" in row ? row.asset : "provider_name" in row ? row.provider_name : row.name;
+  const name = paymentName(row);
   const label = "asset" in row ? "Stablecoin estimate" : "provider_name" in row ? "Direct quote" : "Bank estimate";
   return <details className={styles.path}>
     <summary>
@@ -52,12 +53,24 @@ function Path({row, currency}: {row: Payment; currency: string}) {
   </details>;
 }
 
-export function PaymentPaths({data, onDashboard}: {data: ChatComparison; onDashboard?: () => void}) {
+export function PaymentPaths({data, onDashboard, question = ""}: {question?:string; data: ChatComparison; onDashboard?: () => void}) {
   const [all,setAll] = useState(false);
   const {rows, currency, corridor} = data;
-  // Reserve a place for the best direct and stablecoin options, keeping rate order.
-  const picks = new Set<Payment | undefined>([rows.find(r => "asset" in r), rows.find(r => "provider_name" in r)].filter(Boolean));
-  for (const row of rows) if (picks.size < 3) picks.add(row);
+  const focused = data.view && data.view !== "compare";
+  // Preserve the best rate and named options before filling with distinct alternatives.
+  const picks = new Set<Payment>();
+  const names = new Set<string>();
+  function add(row?: Payment, repeat = false) {
+    if (!row || picks.size >= 3 || (!repeat && names.has(paymentName(row)))) return;
+    picks.add(row);
+    names.add(paymentName(row));
+  }
+  add(rows[0]);
+  for (const row of rows) if (question.toLowerCase().includes(paymentName(row).toLowerCase())) add(row);
+  add(rows.find(r => "provider_name" in r));
+  add(rows.find(r => "asset" in r));
+  for (const row of rows) add(row);
+  for (const row of rows) add(row,true);
   const amount = QUOTE_AMOUNTS.find(a => Number(a) === Number(data.amount));
   return <section className={styles.paths} aria-label="Payment paths">
     <div className={styles.line}>
@@ -67,11 +80,13 @@ export function PaymentPaths({data, onDashboard}: {data: ChatComparison; onDashb
         onDashboard();
       }}>View on dashboard ↗</button>}
     </div>
+    {focused && rows[0] ? <RouteFocus data={data} row={rows[0]}/> : <>
     <small>{data.filtered ? "Filtered direct quotes" : "Selected routes"} by effective rate · Recipient payout</small>
     {rows.map((row,i) => (all || picks.has(row)) && <Path key={i} row={row} currency={currency}/>)}
     {rows.length > 3 && <button onClick={() => setAll(!all)} aria-expanded={all}>
-      {all ? "Show fewer" : "Show " + (rows.length - 3) + " more options"}
+      {all ? "Show fewer" : "Show " + (rows.length - 3) + (rows.length === 4 ? " more option" : " more options")}
     </button>}
+    </>}
     <small>Checked {formatUtcDateTime(data.checked_at)} · Payouts can change</small>
   </section>;
 }

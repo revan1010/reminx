@@ -354,6 +354,7 @@ def _result(r: dict[str, Any]) -> dict[str, Any]:
         "implied_cost_pct": r["implied_cost_pct"],
         "flags": r["flags"],
         "delivery": q["delivery"],
+        "delivery_minutes": q["delivery_minutes"],
         "observed_at": q["observed_at"],
     }
 

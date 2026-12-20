@@ -10,6 +10,7 @@ export const MAX_ANSWER_CHARS = 8000;
 export const MAX_BODY_BYTES = 60_000; // API limit is 64 KB; keep a margin
 
 export interface Turn {
+  history?: ChatHistory | null;
   comparison?: ChatComparison | null;
   id: number;
   question: string;
@@ -115,13 +116,25 @@ interface Payout {
 }
 export type Payment = Payout & (
   | {provider_name: string; pay_in_method: string | null; pay_in: string | null;
-     pay_out: string | null; fee: string | null; fee_currency: string | null; observed_at: string}
+     pay_out: string | null; fee: string | null; fee_currency: string | null; observed_at: string; delivery?: string | null; delivery_minutes?: [number | null, number | null]}
   | {asset: string; chain: string; funding_method: string; offramp: string;
-     timing?: {summary: string} | null; fees_checked_on: string | null;
+     timing?: {summary: string; funding?: string; network?: string; payout?: string} | null; fees_checked_on: string | null;
      legs: {leg: string; venue: string; fee: string | null; fee_currency: string}[]}
-  | {name: string; recipient_min: string; recipient_max: string; fees_checked_on: string | null}
+  | {name: string; speed?: string; total_cost_usd?: {typical:string}; recipient_min: string; recipient_max: string; fees_checked_on: string | null}
 );
+interface HistoryValue {recipient_amount:string; observed_at:string}
+export interface ChatHistory {
+  amount: string;
+  corridor: string;
+  from: string;
+  to: string;
+  partial: boolean;
+  series: {provider_name:string; pay_in:string; pay_out:string; receive_currency:string;
+           lowest:HistoryValue; highest:HistoryValue; last:HistoryValue; points:number}[];
+}
 export interface ChatComparison {
+  view?: "compare" | "flow" | "fees" | "recipient" | "time";
+  reference?: string | null;
   amount: string;
   corridor: string;
   checked_at: string;
