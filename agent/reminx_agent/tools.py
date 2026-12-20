@@ -381,7 +381,8 @@ def _route(r: dict[str, Any]) -> dict[str, Any]:
         "fees_checked_on": r["fees_checked_on"],
         "flags": r["flags"],
         "legs": [
-            {"leg": leg["leg"], "venue": leg["venue"], "fee": leg["fee"], "fee_currency": leg["fee_currency"]}
+            {"leg": leg["leg"], "venue": leg["venue"], "fee": leg["fee"], "fee_currency": leg["fee_currency"],
+             "out_amount": leg.get("out_amount"), "out_currency": leg.get("out_currency")}
             for leg in r["legs"]
         ],
         "evidence": evidence,

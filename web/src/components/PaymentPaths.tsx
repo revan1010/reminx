@@ -3,7 +3,7 @@ import type { ChatComparison, Payment } from "@/lib/chat";
 import { chainName, flagText, formatMoney, formatRate, formatUtcDateTime, methodText, venueName } from "@/lib/format";
 import { QUOTE_AMOUNTS } from "@/lib/types";
 import { writeSelection } from "@/lib/selection";
-import { RouteFocus, paymentName, payIn } from "./RouteFocus";
+import { FeeDate, RouteFocus, paymentName, payIn } from "./RouteFocus";
 import { Mark } from "./Mark";
 import styles from "./PaymentPaths.module.css";
 
@@ -14,12 +14,12 @@ function steps(row: Payment, currency: string) {
     chainName(row.chain), venueName(row.offramp), currency,
   ];
   if ("provider_name" in row) return [
-    payIn(row), row.provider_name, methodText(row.pay_out),
+    payIn(row), row.provider_name, row.payout_service || methodText(row.pay_out),
   ];
   return ["USD", row.name, currency];
 }
 
-function Path({row, currency}: {row: Payment; currency: string}) {
+function Path({row, currency, checked}: {row: Payment; currency: string; checked:string}) {
   const name = paymentName(row);
   const label = "asset" in row ? "Stablecoin estimate" : "provider_name" in row ? "Direct quote" : "Bank estimate";
   return <details className={styles.path}>
@@ -32,6 +32,10 @@ function Path({row, currency}: {row: Payment; currency: string}) {
         <span>{label}</span><span>Pay {formatMoney(row.sender_total, "USD")}</span>
       </div>
       <div className={styles.flow}>{steps(row, currency).map((step,i) => <span key={i}>{step}</span>)}</div>
+      {row.difference && <small>
+        {"provider_name" in row ? "Payout" : "Estimated payout"} vs {row.difference.provider} · {row.difference.amount.startsWith("-") ? "" : "+"}{formatMoney(row.difference.amount,currency)}
+      </small>}
+      {"asset" in row && <FeeDate date={row.fees_checked_on} checked={checked}/>}
       {row.flags?.includes("stale") && <b>Old data</b>}
       <div className={styles.more}>Rate &amp; details</div>
     </summary>
@@ -82,11 +86,11 @@ export function PaymentPaths({data, onDashboard, question = ""}: {question?:stri
     </div>
     {focused && rows[0] ? <RouteFocus data={data} row={rows[0]}/> : <>
     <small>{data.filtered ? "Filtered direct quotes" : "Selected routes"} by effective rate · Recipient payout</small>
-    {rows.map((row,i) => (all || picks.has(row)) && <Path key={i} row={row} currency={currency}/>)}
+    {rows.map((row,i) => (all || picks.has(row)) && <Path checked={data.checked_at} key={i} row={row} currency={currency}/>)}
     {rows.length > 3 && <button onClick={() => setAll(!all)} aria-expanded={all}>
       {all ? "Show fewer" : "Show " + (rows.length - 3) + (rows.length === 4 ? " more option" : " more options")}
     </button>}
     </>}
-    <small>Checked {formatUtcDateTime(data.checked_at)} · Payouts can change</small>
+    {data.view !== "recipient" && <small>Checked {formatUtcDateTime(data.checked_at)} · Payouts can change</small>}
   </section>;
 }

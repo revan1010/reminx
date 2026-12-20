@@ -184,7 +184,7 @@ function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number |
   return [ref, width];
 }
 
-function Chart(props: { height: number; series: Series[]; t0: number; now: number; range: Range }) {
+export function Chart(props: { height: number; series: Series[]; t0: number; now: number; range: Range }) {
   const [wrapRef, width] = useWidth<HTMLDivElement>();
   return (
     <div className={styles.chartWrap} ref={wrapRef}>

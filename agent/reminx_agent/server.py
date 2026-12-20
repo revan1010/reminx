@@ -160,6 +160,7 @@ def create_app(*, token: str, model: str, budget: DailyBudget, claude: Any, remi
 
             agent = Agent(claude, reminx, model, on_event=forward)
             agent.system = WEB_PROMPT
+            agent.web_charts = True
             agent.messages = [{"role": m["role"], "content": [{"type": "text", "text": m["content"]}]}
                               for m in msgs[:-1]]
             try:

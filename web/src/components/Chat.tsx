@@ -1,6 +1,7 @@
 "use client";
 // Step 6d: chat with the Reminx agent (POST /v1/agent/chat, SSE).
 import { useEffect, useRef, useState } from "react";
+import { ChatHistoryChart } from "./ChatHistoryChart";
 import { PayoutRange } from "./RouteFocus";
 import { PaymentPaths } from "./PaymentPaths";
 import Markdown from "react-markdown";
@@ -19,7 +20,7 @@ import {
 import { useUrlSelection, DEFAULT_SELECTION } from "@/lib/selection";
 import { reviewFields } from "@/lib/review";
 import type { ChatMessage, CompareResponse } from "@/lib/types";
-import { amountLabel, countryInSentence, chainName, formatMoney, formatRate, venueName } from "@/lib/format";
+import { formatChatMoney, amountLabel, countryInSentence, chainName, formatMoney, formatRate, venueName } from "@/lib/format";
 import styles from "./Chat.module.css";
 
 interface Props {
@@ -176,7 +177,7 @@ export function Chat({ stream = streamChat, comparison, onDashboard }: Props) {
                       ),
                     }}
                   >
-                    {t.answer}
+                    {formatChatMoney(t.answer)}
                   </Markdown>
                 </div>
               )}
@@ -186,7 +187,7 @@ export function Chat({ stream = streamChat, comparison, onDashboard }: Props) {
               {t.status === "stopped" && <p className={styles.note}>Stopped.</p>}
               {t.status === "error" && <p className={styles.error}>{t.error}</p>}
               {t.comparison && <PaymentPaths question={t.question} data={t.comparison} onDashboard={onDashboard}/>}
-              {t.history && <PayoutRange data={t.history}/>}
+              {t.history?.lines ? <ChatHistoryChart data={t.history} onDashboard={onDashboard}/> : t.history && <PayoutRange data={t.history}/>}
               {t === turns.at(-1) && t.comparison && !draft && left > 0 && (
                 <div className={styles.suggestions}>
                   {followUps(t.comparison).map(([label,query]) =>
@@ -256,13 +257,16 @@ function followUps(data: NonNullable<Turn["comparison"]>): [string,string][] {
   if (!row) return [];
   const name = "asset" in row ? row.asset + " via " + row.funding_method.toUpperCase() :
     "provider_name" in row ? row.provider_name : row.name;
-  const subject = name + " for " + formatMoney(data.amount, "USD") + " to " + countryInSentence(data.corridor.slice(3));
+  const transfer = formatMoney(data.amount, "USD") + " to " + countryInSentence(data.corridor.slice(3));
+  const subject = name + " for " + transfer;
   const questions: [string,string,string][] = [
     ["flow","How it works","How does the money move with " + subject + "?"],
     ["fees","Fees","What fees apply to " + subject + "?"],
     ["time","Timing","How long does it take with " + subject + "?"],
     ["recipient","Recipient setup","What does the recipient need for " + subject + "?"],
   ];
+  if (data.view === "recipient") questions.unshift(["compare","Bank options","Which direct bank deposits are available for " + transfer + "?"]);
+  if (data.view === "fees" || data.view === "time") questions.unshift(["history","7-day history","How did payouts change over the last 7 days for " + subject + "?"]);
   return questions.filter(([view]) => view !== data.view).slice(0,3).map(([,label,query]) => [label,query]);
 }
 

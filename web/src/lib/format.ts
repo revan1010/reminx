@@ -115,15 +115,15 @@ export function countryName(code: string, locale = "en"): string {
 // Plain-word text for each flag (compare, routes, banks).
 export const FLAG_TEXT: Record<string, string> = {
   estimated: "Estimated, not a price from the provider",
-  top_of_book: "Uses the best exchange price; a large amount can get a worse price",
+  top_of_book: "Uses the best exchange price, which may cover only part of your transfer",
   depth_unknown: "The exchange order size at this price is unknown",
   fee_unknown: "A fee in this route is unknown",
   fee_model_unknown: "How a fee in this route is charged is unknown",
   fee_date_unknown: "The date the fees were checked is unknown",
-  parallel_market: "This currency has an official and a market rate; the comparison uses the official rate",
+  parallel_market: "The local exchange price differs from the official rate used for comparison",
   spread_estimated: "The bank does not publish its exchange-rate markup; it is estimated",
   stale: "Data is more than 2 hours old",
-  negative_cost: "The recipient gets more than the official rate gives (common in capital-controlled markets)",
+  negative_cost: "The estimated payout exceeds the official rate benchmark",
   outlier: "Unusual cost (more than 20%); check with the provider",
   reference_fallback: "Compared with a backup reference rate",
 };
@@ -252,4 +252,17 @@ const WITH_THE = new Set(["PH", "DO", "US", "GB", "AE", "NL"]);
 export function countryInSentence(code: string): string {
   const name = countryName(code);
   return WITH_THE.has(code) ? `the ${name}` : name;
+}
+
+// Round prose amounts only. Keep dates, exchange rates, IDs and links intact.
+export function formatChatMoney(text:string) {
+  return text.replace(/https?:\/\/\S+|(?:[$₹]|\b(?:USD|INR|MXN|PHP|BRL|NGN|IDR|TRY|ARS|DOP|GTQ)\s+)([\d,]+\.\d{3,})|\b([\d,]+\.\d{3,})(?=\s+(?:USD|INR|MXN|PHP|BRL|NGN|IDR|TRY|ARS|DOP|GTQ)\b(?!\/))/g,
+    (match, prefixAmount, suffixAmount) => {
+      const value = prefixAmount ?? suffixAmount;
+      if (!value) return match;
+      const decimal = value.replaceAll(",","");
+      const formatted = formatDecimal(decimal,2);
+      if (formatted === UNKNOWN) return match;
+      return match.replace(value, formatted === "0.00" && /[1-9]/.test(decimal) ? "<0.01" : formatted);
+    });
 }

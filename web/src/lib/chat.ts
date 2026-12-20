@@ -109,6 +109,7 @@ export function exampleQuestions(country: string, amountLabel: string): string[]
 }
 
 interface Payout {
+  difference?: {provider:string; amount:string};
   sender_total: string;
   recipient_amount: string;
   effective_rate: string;
@@ -116,14 +117,17 @@ interface Payout {
 }
 export type Payment = Payout & (
   | {provider_name: string; pay_in_method: string | null; pay_in: string | null;
-     pay_out: string | null; fee: string | null; fee_currency: string | null; observed_at: string; delivery?: string | null; delivery_minutes?: [number | null, number | null]}
+     pay_out: string | null; payout_service?: string | null; fee: string | null; fee_currency: string | null; observed_at: string; delivery?: string | null; delivery_minutes?: [number | null, number | null]}
   | {asset: string; chain: string; funding_method: string; offramp: string;
      timing?: {summary: string; funding?: string; network?: string; payout?: string} | null; fees_checked_on: string | null;
-     legs: {leg: string; venue: string; fee: string | null; fee_currency: string}[]}
+     legs: {out_amount?:string; out_currency?:string; leg: string; venue: string; fee: string | null; fee_currency: string}[]}
   | {name: string; speed?: string; total_cost_usd?: {typical:string}; recipient_min: string; recipient_max: string; fees_checked_on: string | null}
 );
 interface HistoryValue {recipient_amount:string; observed_at:string}
 export interface ChatHistory {
+  hours?: number;
+  lines?: {provider_name?: string; route_id?: string; pay_in?: string; pay_out?: string;
+           currency: string; samples:[string,string,string|null][]}[];
   amount: string;
   corridor: string;
   from: string;

@@ -371,7 +371,7 @@ def test_focus_uses_only_matching_tool_rows_and_hides_tags(tag, expected):
 
 def test_history_view_uses_observed_values():
     from .fakes import quote
-    api = FakeAPI(lambda req: json_response({"data": [quote(1)], "next_cursor": None}))
+    api = FakeAPI(lambda req: json_response({"data": [quote(1, observed_at=req.url.params["to"])], "next_cursor": None}))
     client, _ = make(StreamClaude([
         resp([tool_use("t1", "get_quote_history", {"corridor": "US-MX", "amount": "100"})], "tool_use"),
         resp([text("[history]\nOne observation.")], "end_turn"),
@@ -423,3 +423,39 @@ def test_focus_recovers_when_model_excludes_requested_stablecoin():
     result = events(chat(client, [{"role":"user","content":"How does USDC via ACH work?"}]).text)[-1][1]
     assert result["comparison"]["view"] == "flow"
     assert len(api.requests) == 2 and json.loads(api.requests[-1].content)["include_routes"]
+
+
+def test_history_chart_separates_methods_and_keeps_samples_out_of_prompt():
+    from .fakes import quote
+
+    def handler(req):
+        end = req.url.params["to"]
+        if req.url.path == "/v1/routes/history":
+            return json_response({"currency": "MXN", "data": [
+                {"route_id": "ach:usdc:base:bitso", "as_of": end, "recipient_amount": "2000", "sender_total": "100"}]})
+        return json_response({"data": [
+            quote(1, observed_at=end), quote(2, variant="alt", observed_at=end),
+            quote(3, provider="western_union", observed_at=end)], "next_cursor": None})
+
+    claude = StreamClaude([
+        resp([tool_use("t1", "get_quote_history", {"corridor":"US-MX","amount":"100","hours":168})], "tool_use"),
+        resp([text("[history]Historical payouts.")], "end_turn"),
+    ])
+    client, _ = make(claude, api=FakeAPI(handler))
+    history = events(chat(client, Q).text)[-1][1]["history"]
+    assert len(history["lines"]) == 3
+    assert history["hours"] == 168
+    assert history["lines"][-1]["samples"][0][1] == "2000"
+    prompt = str(claude.requests[-1]["messages"])
+    assert "stablecoin_estimates" in prompt and "samples" not in prompt
+
+
+def test_comparison_differences_for_same_spend_only():
+    client, _ = make(StreamClaude([
+        resp([tool_use("t1", "compare_routes", {"corridor":"US-MX","amount":"100"})], "tool_use"),
+        resp([text("[compare]Options.")], "end_turn"),
+    ]))
+    result = events(chat(client, [{"role":"user","content":"I use Wise. Anything cheaper?"}]).text)[-1][1]
+    rows = result["comparison"]["rows"]
+    assert any(row.get("difference", {}).get("provider") == "Wise" for row in rows)
+    assert all("difference" not in r for r in rows if "bank_id" in r)

@@ -296,3 +296,39 @@ it("shows the actual low and high on a history follow-up", async () => {
   expect(screen.getByRole("region")).toHaveTextContent("High 46,000.00");
   expect(screen.getByText("Partial history")).toBeInTheDocument();
 });
+
+it("keeps currency amounts concise without changing exchange rates", async () => {
+  const {formatChatMoney} = await import("@/lib/format");
+  expect(formatChatMoney("48,725.59925357 INR and $784.51247540 at 97.4512 INR/USD"))
+    .toBe("48,725.60 INR and $784.51 at 97.4512 INR/USD");
+});
+
+it("shows historical peaks, a route toggle and a shorter time window", async () => {
+  const {ChatHistoryChart} = await import("@/components/ChatHistoryChart");
+  const data = {...snapshot,from:"2026-12-13T17:00:00Z",to:snapshot.checked_at,hours:168,partial:false,series:[],
+    lines:["ach:usdc:ethereum:coindcx","card:usdt:ethereum:coindcx"].map(route_id=>({
+      route_id,currency:"INR",samples:[
+        ["2026-12-15T18:00:00Z","49000","500"],[snapshot.checked_at,"48000","500"],
+      ] as [string,string,string][],
+    }))};
+  render(<ChatHistoryChart data={data}/>);
+  expect(await screen.findByRole("img")).toBeInTheDocument();
+  expect(screen.getByText("High · 49,000.00 INR")).toBeInTheDocument();
+  expect(screen.getByText(/Partial history/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText("24 hours"));
+  expect(screen.getByText("High · 48,000.00 INR")).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("combobox"),{target:{value:data.lines[1]!.route_id}});
+  expect(screen.getByText(/USDT · CARD · Ethereum · CoinDCX · Estimate/)).toBeInTheDocument();
+});
+
+it("separates CoinDCX account requirements from unverified recipient delivery", async () => {
+  const {RouteFocus} = await import("@/components/RouteFocus");
+  const {rerender} = render(<RouteFocus row={usdc} data={{...snapshot,rows:[usdc],view:"recipient"}}/>);
+  expect(screen.getByText(/registered, verified account/)).toBeInTheDocument();
+  expect(screen.getByText("Verification ↗")).toHaveAttribute("href",expect.stringContaining("support.coindcx.com"));
+  expect(screen.queryByText(/Oldest fee/)).not.toBeInTheDocument();
+  const row = {...usdc,legs:[{...usdc.legs[0]!,out_amount:"500.0",out_currency:"USDC"}]};
+  rerender(<RouteFocus row={row} data={{...snapshot,rows:[row],view:"flow"}}/>);
+  expect(screen.getByText(/500.00 USDC · Fee 0.00 USD/)).toBeInTheDocument();
+  expect(screen.getByText(/Fees may have changed/)).toBeInTheDocument();
+});

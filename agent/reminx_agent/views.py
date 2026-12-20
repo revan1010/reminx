@@ -25,6 +25,8 @@ def history_view(calls: list[ToolCall]) -> dict[str, Any] | None:
             if call.is_error:
                 break
             data = json.loads(call.result)
+            if call.chart and call.chart.get("lines"):
+                return {**call.chart, "series": data["series"][:3]}
             if data["series"]:
                 return {"amount": call.args["amount"], "corridor": call.args["corridor"],
                         "from": data["from"], "to": data["to"], "partial": data["rows_truncated"],
@@ -109,7 +111,19 @@ def visuals(client: ReminxClient, calls: list[ToolCall], question: str, answer: 
             view: str, focus: str) -> tuple[dict | None, dict | None]:
     view, focus = resolve_view(view, focus, question, answer)
     if view == "history" or (view in ("", "text") and any(c.name == "get_quote_history" for c in calls)):
-        return None, history_view(calls)
+        history = history_view(calls)
+        if history and history.get("lines"):
+            # Prefer the referenced asset and funding method over the highest replay.
+            for source in (question.casefold(), answer.casefold()):
+                assets = set(re.findall(r"\b(usdc|usdt)\b", source))
+                if len(assets) == 1:
+                    asset = assets.pop()
+                    methods = set(re.findall(r"\b(ach|card)\b", source))
+                    method = methods.pop() if len(methods) == 1 else ""
+                    history["lines"].sort(key=lambda line: not line.get("route_id", "").startswith(method + ":" + asset + ":")
+                                          if method else ":" + asset + ":" not in line.get("route_id", ""))
+                    break
+        return None, history
     # An explicit route walkthrough can be answered from memory. In that case
     # fetch the requested snapshot, never the dashboard default or a prior price.
     last = next((c for c in reversed(calls) if c.name == "compare_routes"), None)
@@ -124,4 +138,16 @@ def visuals(client: ReminxClient, calls: list[ToolCall], question: str, answer: 
             except ToolError:
                 return None, None
             calls = [ToolCall("compare_routes", args, False, json.dumps(data))]
-    return comparison_cards(calls, view, focus), None
+    comparison = comparison_cards(calls, view, focus)
+    if comparison and comparison["view"] == "compare":
+        rows = comparison["rows"]
+        named = {r["provider_name"] for r in rows if "provider_name" in r
+                 and r["provider_name"].casefold() in question.casefold()}
+        if len(named) == 1:
+            provider = named.pop()
+            base = next(r for r in rows if r.get("provider_name") == provider)
+            for row in rows:
+                if row is not base and Decimal(row["sender_total"]) == Decimal(base["sender_total"]):
+                    difference = Decimal(row["recipient_amount"]) - Decimal(base["recipient_amount"])
+                    row["difference"] = {"provider": provider, "amount": str(difference)}
+    return comparison, None

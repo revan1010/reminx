@@ -25,6 +25,7 @@ from . import alerts as alert_mod
 from . import policy
 from .grounding import unmatched
 from .prompt import SYSTEM_PROMPT
+from .chart import web_history
 from .tools import TOOLS, ReminxClient, ToolError, run_tool
 
 # USD per million tokens: base input, 5-minute cache write, cache read, output.
@@ -84,6 +85,7 @@ class ToolCall:
     args: dict[str, Any]
     is_error: bool
     result: str
+    chart: dict | None = None
 
 
 @dataclass
@@ -137,6 +139,7 @@ class Agent:
         names = set(policy.model_tools(alerts_enabled=alerts is not None))
         self.tools = [t for t in TOOLS if t["name"] in names]
         self.system = SYSTEM_PROMPT
+        self.web_charts = False
         if alerts is not None:
             self.tools.append(alert_mod.PROPOSE_TOOL)
             self.system = SYSTEM_PROMPT + alert_mod.ALERT_PROMPT
@@ -170,6 +173,7 @@ class Agent:
             self.on_event(kind, data)
 
     def _run_one(self, block: Any) -> tuple[ToolCall, dict[str, Any]]:
+        chart = None
         self._emit("tool", {"name": block.name, "status": "start"})
         try:
             try:
@@ -185,6 +189,12 @@ class Agent:
                 public = {k: p.data[k] for k in ("corridor", "amount", "provider", "pay_out", "condition", "current")}
                 data = {"proposal": public,
                         "status": "Waiting for the person: approve, refuse or defer. Nothing is saved or sent yet."}
+            elif self.web_charts and block.name == "get_quote_history":
+                chart = {}
+                try:
+                    data = web_history(self.reminx, block.input, chart)
+                except (KeyError, TypeError, ArithmeticError) as exc:
+                    raise ToolError("Unexpected history data.") from exc
             else:
                 data = run_tool(self.reminx, block.name, block.input)
             result = json.dumps(data, separators=(",", ":"))
@@ -194,7 +204,7 @@ class Agent:
         except ToolError as e:
             result, is_error = str(e), True
         self._emit("tool", {"name": block.name, "status": "error" if is_error else "done"})
-        return ToolCall(block.name, block.input, is_error, result), _result_block(block.id, result, is_error)
+        return ToolCall(block.name, block.input, is_error, result, chart), _result_block(block.id, result, is_error)
 
     def _ungrounded(self, text: str) -> list[str]:
         results, errors, user = _known_texts(self.messages)
