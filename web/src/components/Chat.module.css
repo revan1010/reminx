@@ -77,3 +77,10 @@
 .decisions button:first-child { background:var(--accent); color:var(--bg); border-color:var(--accent); }
 .decisions button:hover { border-color:var(--accent); }
 .deferred { display:flex; flex-wrap:wrap; justify-content:space-between; font-size:.85rem; }
+.turn {flex:none; min-width:0}
+.answer {min-width:0; line-height:1.45}
+.tableScroll th {white-space:normal; overflow-wrap:normal}
+.tableScroll td {overflow-wrap:normal; min-width:5rem}
+.tableScroll table {background:var(--panel)}
+.tableScroll tr:nth-child(even) {background:var(--bubble)}
+.tableScroll :is(th,td):first-child {position:sticky; left:0; background:var(--panel)}

@@ -82,6 +82,7 @@ async function loadSeries(client: ApiClient, corridor: string, amount: string, p
 }
 
 export function HistoryChart({ client, corridor, amount, results, checkedAt }: Props) {
+  const [expanded, setExpanded] = useState(false);
   const [range, setRange] = useState<Range>("24h");
   const [view, setView] = useState("top");
   const hasBoth = results.some(r => "route_id" in r) && results.some(r => "quote" in r);
@@ -119,9 +120,12 @@ export function HistoryChart({ client, corridor, amount, results, checkedAt }: P
   const win = loading ? null : (loaded.data ?? null);
 
   return (
-    <section aria-labelledby="history-title" className={styles.section}>
+    <section aria-labelledby="history-title" className={styles.section} data-expanded={expanded}>
       <div className={styles.head}>
         <h2 id="history-title" className={styles.h2}>Payout history</h2>
+        <button className={styles.resize} type="button" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? "↙ Compact chart" : "↗ Expand chart"}
+        </button>
         <div role="group" aria-label="Time range" className={styles.range}>
           {(["24h", "7d"] as const).map((r) => (
             <button key={r} type="button" aria-pressed={range === r} onClick={() => setRange(r)}>
@@ -153,7 +157,7 @@ export function HistoryChart({ client, corridor, amount, results, checkedAt }: P
                 {win.snapshot && ` Snapshot through ${formatUtcDateTime(win.snapshot)}.`}
               </p>}
               <DataStartNote series={win.series.filter(s => !s.currentOnly)} from={win.from} />
-              <Chart key={key} series={win.series} t0={win.from} now={win.to} range={range} />
+              <Chart height={expanded ? 320 : HEIGHT} key={key} series={win.series} t0={win.from} now={win.to} range={range} />
             </>
           )}
         </div>
@@ -180,7 +184,7 @@ function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number |
   return [ref, width];
 }
 
-function Chart(props: { series: Series[]; t0: number; now: number; range: Range }) {
+function Chart(props: { height: number; series: Series[]; t0: number; now: number; range: Range }) {
   const [wrapRef, width] = useWidth<HTMLDivElement>();
   return (
     <div className={styles.chartWrap} ref={wrapRef}>
@@ -189,12 +193,12 @@ function Chart(props: { series: Series[]; t0: number; now: number; range: Range 
   );
 }
 
-function ChartBody({ series, t0, now, range, width }: { series: Series[]; t0: number; now: number; range: Range; width: number }) {
+function ChartBody({ series, t0, now, range, width, height }: { height: number; series: Series[]; t0: number; now: number; range: Range; width: number }) {
   const [hover, setHover] = useState<number | null>(null); // index into times
   const narrow = width < 620;
   const right = narrow ? 24 : M.right;
   const plotW = width - M.left - right;
-  const plotH = HEIGHT - M.top - M.bottom;
+  const plotH = height - M.top - M.bottom;
 
   const all = series.flatMap((s) => s.points);
   const ys = all.map((p) => p.y);
@@ -257,7 +261,7 @@ function ChartBody({ series, t0, now, range, width }: { series: Series[]; t0: nu
       </ul>
       <svg
         width={width}
-        height={HEIGHT}
+        height={height}
         role="img"
         aria-label={`Line chart: amount received in ${currency} over the last ${range === "24h" ? "24 hours" : "7 days"}. The table below has the same data.`}
         className={styles.svg}
@@ -272,7 +276,7 @@ function ChartBody({ series, t0, now, range, width }: { series: Series[]; t0: nu
         ))}
         <text x={M.left - 8} y={10} textAnchor="end" className={styles.axis}>{currency}</text>
         {xTicks.filter((_,i) => plotW > 325 || range === "24h" || i % 2 === 0).map((t) => (
-          <text key={t} x={x(t)} y={HEIGHT - 8} textAnchor="middle" className={styles.axis}>
+          <text key={t} x={x(t)} y={height - 8} textAnchor="middle" className={styles.axis}>
             {range === "24h" ? formatUtcTime(new Date(t).toISOString()).replace(" UTC", "") : dayLabel(t)}
           </text>
         ))}

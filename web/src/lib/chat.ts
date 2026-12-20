@@ -10,6 +10,7 @@ export const MAX_ANSWER_CHARS = 8000;
 export const MAX_BODY_BYTES = 60_000; // API limit is 64 KB; keep a margin
 
 export interface Turn {
+  comparison?: ChatComparison | null;
   id: number;
   question: string;
   answer: string; // streamed text, then the final text
@@ -104,4 +105,27 @@ export function exampleQuestions(country: string, amountLabel: string): string[]
     `Is a stablecoin route cheaper than Wise for ${amountLabel} to ${country}?`,
     "How fresh is the data?",
   ];
+}
+
+interface Payout {
+  sender_total: string;
+  recipient_amount: string;
+  effective_rate: string;
+  flags: string[];
+}
+export type Payment = Payout & (
+  | {provider_name: string; pay_in_method: string | null; pay_in: string | null;
+     pay_out: string | null; fee: string | null; fee_currency: string | null; observed_at: string}
+  | {asset: string; chain: string; funding_method: string; offramp: string;
+     timing?: {summary: string} | null; fees_checked_on: string | null;
+     legs: {leg: string; venue: string; fee: string | null; fee_currency: string}[]}
+  | {name: string; recipient_min: string; recipient_max: string; fees_checked_on: string | null}
+);
+export interface ChatComparison {
+  amount: string;
+  corridor: string;
+  checked_at: string;
+  currency: string;
+  rows: Payment[];
+  filtered: boolean;
 }

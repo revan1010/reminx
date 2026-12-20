@@ -64,3 +64,5 @@
 .legend svg {flex:none}
 .results {min-width:0}
 .tooltip {z-index:2}
+.resize {color:var(--link); font-size:.8rem; padding:5px 0}
+.section[data-expanded=true] {grid-column:1/-1}

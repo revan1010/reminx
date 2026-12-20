@@ -329,3 +329,22 @@ def test_listen_socket_dual_stack():
             c.close()
     finally:
         sock.close()
+
+
+@pytest.mark.parametrize("filtered", [False, True])
+def test_chat_comparison_uses_tool_snapshot(filtered):
+    args = {"corridor": "US-MX", "amount": "100"}
+    if filtered:
+        args["pay_out"] = ["bank_deposit"]
+    client, _ = make(StreamClaude([
+        resp([tool_use("t1", "compare_routes", args)], "tool_use"),
+        resp([text("Here are the routes.")], "end_turn"),
+    ]))
+    comparison = events(chat(client, Q).text)[-1][1]["comparison"]
+    assert comparison["currency"] == "MXN"
+    rows = comparison["rows"]
+    assert any("provider_name" in row for row in rows)
+    assert any("asset" in row for row in rows) is not filtered
+    assert any("bank_id" in row for row in rows) is not filtered
+    rates = [float(row["effective_rate"]) for row in rows]
+    assert rates == sorted(rates, reverse=True)

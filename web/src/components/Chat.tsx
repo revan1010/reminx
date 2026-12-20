@@ -1,6 +1,7 @@
 "use client";
 // Step 6d: chat with the Reminx agent (POST /v1/agent/chat, SSE).
 import { useEffect, useRef, useState } from "react";
+import { PaymentPaths } from "./PaymentPaths";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { streamChat, type ChatEvent } from "@/lib/sse";
@@ -21,11 +22,12 @@ import { amountLabel, countryInSentence, chainName, formatMoney, formatRate, ven
 import styles from "./Chat.module.css";
 
 interface Props {
+  onDashboard?: () => void;
   comparison?: CompareResponse;
   stream?: typeof streamChat; // tests pass a fake
 }
 
-export function Chat({ stream = streamChat, comparison }: Props) {
+export function Chat({ stream = streamChat, comparison, onDashboard }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [review, setReview] = useState<{ messages: ChatMessage[]; body: string } | null>(null);
@@ -41,10 +43,15 @@ export function Chat({ stream = streamChat, comparison }: Props) {
 
   // Keep the newest text in view.
   const lastAnswer = turns.at(-1)?.answer;
+  const lastCards = turns.at(-1)?.comparison;
   useEffect(() => {
     const el = logRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [turns.length, lastAnswer]);
+    if (!el) return;
+    const latest = el.lastElementChild;
+    el.scrollTop = lastCards && latest
+      ? el.scrollTop + latest.getBoundingClientRect().top - el.getBoundingClientRect().top
+      : el.scrollHeight;
+  }, [turns.length, lastAnswer, lastCards, review]);
 
   // Stop a running answer when the panel goes away.
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -75,7 +82,7 @@ export function Chat({ stream = streamChat, comparison }: Props) {
       if (ev.kind === "tool") update(id, () => ({ tool: ev.status === "start" ? ev.name : null }));
       else if (ev.kind === "text") update(id, (t) => ({ answer: t.answer + ev.text, tool: null }));
       else if (ev.kind === "done")
-        update(id, () => ({ answer: ev.text, status: "done", tool: null, meta: { seconds: ev.seconds, model: ev.model } }));
+        update(id, () => ({ answer: ev.text, comparison: ev.comparison, status: "done", tool: null, meta: { seconds: ev.seconds, model: ev.model } }));
       else if (ev.kind === "fallback") update(id, () => ({ answer: ev.text, status: "fallback", tool: null }));
       else if (ev.kind === "error") update(id, () => ({ status: "error", tool: null, error: chatErrorText(ev.code) }));
     };
@@ -177,10 +184,10 @@ export function Chat({ stream = streamChat, comparison }: Props) {
               )}
               {t.status === "stopped" && <p className={styles.note}>Stopped.</p>}
               {t.status === "error" && <p className={styles.error}>{t.error}</p>}
+              {t.comparison && <PaymentPaths data={t.comparison} onDashboard={onDashboard}/>}
               {t.meta && (
                 <p className={styles.meta}>
-                  Answer in {t.meta.seconds.toFixed(0)} s{t.meta.model ? ` by ${modelName(t.meta.model)}` : ""}. Check
-                  important numbers in the table.
+                  Answer in {t.meta.seconds.toFixed(0)} s{t.meta.model ? ` by ${modelName(t.meta.model)}` : ""}.
                 </p>
               )}
             </div>
@@ -230,7 +237,7 @@ export function Chat({ stream = streamChat, comparison }: Props) {
       )}
       </>}
       <p className={styles.privacy}>
-        Review each request before sending it to Claude. Do not type personal data. The chat can make mistakes.
+        Review before sending to Claude. Omit personal details. Verify prices.
       </p>
     </section>
   );
@@ -251,7 +258,7 @@ function Breakdown({ data }: { data: CompareResponse }) {
       <h3>Top routes by effective rate</h3>
       <div><span>{route.asset} · {chainName(route.chain)}<small>Pay {formatMoney(route.sender_total, "USD")}</small></span><b>{formatMoney(route.recipient_amount, sell.out_currency)}</b></div>
       {quote && <div><span>{quote.provider_name} · Direct<small>Pay {formatMoney(quote.sender_total, quote.send_currency)}</small></span><b>{formatMoney(quote.recipient_amount, quote.receive_currency)}</b></div>}
-      <details open>
+      <details>
         <summary>{venueName(sell.venue)} conversion</summary>
         <div>Sell <b>{formatMoney(sell.in_amount, sell.in_currency)}</b></div>
         <div>Exchange rate <b>{formatRate(sell.rate)} {sell.out_currency}</b></div>

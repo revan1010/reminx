@@ -213,3 +213,39 @@ it("reviews locally, keeps deferred text and cancels approval after edits", asyn
   await waitFor(()=>expect(stream).toHaveBeenCalledTimes(1));
   expect(stream.mock.calls[0]![0]).toEqual([{role:"user",content:"Send $700 to Mexico"}]);
 });
+
+it("prefers a conversational amount correction over the prior amount", async () => {
+  const {reviewFields} = await import("@/lib/review");
+  const messages: ChatMessage[] = [{role:"user",content:"around $750, to India"}];
+  expect(reviewFields(messages).amount).toBe("$750");
+  messages.push({role:"user",content:"okay lets do 500 then, i usually use wise but is there anything cheaper?"});
+  expect(reviewFields(messages)).toMatchObject({amount:"$500",country:"India (earlier question)"});
+  messages.push({role:"user",content:"what about 2 days?"});
+  expect(reviewFields(messages).amount).toBe("$500 (earlier question)");
+});
+
+it("keeps a direct quote visible alongside better estimates and opens the matching dashboard", async () => {
+  const common = {sender_total:"500", recipient_amount:"45000",effective_rate:"90",flags:[]};
+  const coin = {...common,asset:"USDC",chain:"ethereum",offramp:"coindcx",funding_method:"ach",
+    legs:[{leg:"onramp",venue:"coinbase",fee:"0",fee_currency:"USD"}],fees_checked_on:null};
+  const direct = {...common,provider_name:"Wise",pay_in_method:"direct_debit",pay_in:"bank_account",
+    pay_out:"bank_deposit",fee:"3",fee_currency:"USD",observed_at:"2026-12-20T17:00:00Z"};
+  const onDashboard = vi.fn();
+  const stream = fakeStream([{...DONE,kind:"done",text:"Current options.",comparison:{
+    amount:"500",currency:"INR",corridor:"US-IN",checked_at:direct.observed_at,filtered:false,
+    rows:[coin,{...coin,funding_method:"card"},{...coin,asset:"USDT"},direct],
+  }} as ChatEvent]);
+  render(<Chat stream={stream} onDashboard={onDashboard}/>);
+  fireEvent.click(screen.getAllByRole("button",{name:/cheapest way/})[0]!);
+  fireEvent.click(screen.getByRole("button",{name:"Approve"}));
+  const paths = await screen.findByRole("region",{name:"Payment paths"});
+  expect(paths).toHaveTextContent("Wise");
+  expect(paths).toHaveTextContent("Stablecoin estimate");
+  expect(paths).toHaveTextContent("CoinbaseEthereumCoinDCX");
+  expect(paths.querySelectorAll("details")).toHaveLength(3);
+  fireEvent.click(screen.getByText("Show 1 more options"));
+  expect(paths).toHaveTextContent("USDT");
+  fireEvent.click(screen.getByText(/View on dashboard/));
+  expect(location.search).toBe("?corridor=US-IN&amount=500");
+  expect(onDashboard).toHaveBeenCalledOnce();
+});

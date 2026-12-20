@@ -1,0 +1,20 @@
+.paths {display:grid; gap:7px; margin:14px 0; font-size:.87rem; overflow-wrap:anywhere; font-variant-numeric:tabular-nums}
+.line,.brand,.flow {display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.line {justify-content:space-between}
+.paths small,.info,.line + .line {color:var(--muted); font-size:.76rem}
+.path {border:1px solid var(--line-strong); border-radius:10px; background:var(--panel)}
+.path:first-of-type {border-color:var(--accent); background:var(--accent-bg)}
+.path:first-of-type strong {color:var(--accent)}
+.path summary {cursor:pointer; padding:11px 12px; list-style:none}
+.path summary::-webkit-details-marker {display:none}
+.brand {font-weight:600}
+.line strong {font-size:1rem}
+.line + .line {margin:3px 0 9px}
+.flow {font-size:.78rem; gap:4px}
+.flow span + span:before {content:"→"; color:var(--accent); margin-right:4px}
+.more,.paths button {font-size:.76rem; color:var(--link); cursor:pointer}
+.more {margin-top:7px}
+.more:before {content:"+ "; font-weight:bold}
+.path[open] .more:before {content:"− "}
+.info {border-top:1px solid var(--line); padding:10px 12px; display:grid; gap:4px}
+.paths button {padding:4px 0}

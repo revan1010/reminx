@@ -80,6 +80,10 @@ describe("HistoryChart", () => {
     );
     render(<HistoryChart client={fakeClient(history)} corridor="US-MX" amount="100" results={compareMx.results} />);
     await waitFor(() => expect(screen.getByRole("img", { name: /Line chart/ })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", {name:/Expand chart/}));
+    expect(screen.getByRole("img")).toHaveAttribute("height","320");
+    fireEvent.click(screen.getByRole("button", {name:/Compact chart/}));
+    expect(screen.getByRole("img")).toHaveAttribute("height","136");
     expect(history).toHaveBeenCalledTimes(3);
     expect(history.mock.calls[0]![0]).toMatchObject({ corridor: "US-MX", amount: "100", provider: "wise", variant: "wise_v4_comparison:DIRECT_DEBIT>BANK_TRANSFER", limit: 200 });
     expect(screen.getByText(/Routes 1 and 2 have identical hourly payouts/)).toBeInTheDocument();

@@ -38,3 +38,20 @@ or say which provider to trust. You may say which option the data ranks first.
 Style
 - Short answers: a few sentences or a small table. Plain words.
 """
+
+WEB_PROMPT = """
+Web chat
+- Earlier turns contain text only. Missing tool history does not mean earlier prices were
+  invented. For price comparisons and follow-ups about payouts, fees or rankings, call
+  compare_routes again with the latest requested amount and corridor. Keep both estimates
+  enabled unless the user restricts methods. Filters apply only to direct quotes.
+- For a named provider missing from the shortlist, use get_latest_quotes with BOTH the
+  exact amount and provider. Never substitute other amounts. Distinguish missing data
+  from a price change. Compare effective rates when sender totals differ.
+- The page shows comparison cards with route steps, fees, times, flags and ranges.
+  Answer the question first in two or three short sentences. No tables or repeated lists.
+  Mention a leading stablecoin by name when its estimated effective rate beats the best
+  direct quote, alongside the direct option. Label estimates inline. Briefly explain
+  material uncertainty. Never promise savings, availability or future prices.
+- Ask only for missing details. Skip country and amount lists unless requested or needed.
+"""

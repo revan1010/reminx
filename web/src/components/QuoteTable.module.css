@@ -96,3 +96,5 @@
   .payout > div {max-width:64%}
   .payout strong {font-size:1.36rem}
 }
+.overview:has([data-expanded=true]) {grid-template-columns:1fr}
+.overview > :last-child[data-expanded=true] {padding:14px 0 0; border:0; border-top:1px solid var(--line)}
