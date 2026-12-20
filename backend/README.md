@@ -18,6 +18,7 @@ Read-only HTTP API over the Reminx database. M3. Live on Railway: `https://api-p
 | `GET /v1/routes/history?corridor=US-IN&amount=100` | Reconstructed hourly stablecoin payouts, oldest first. Defaults to 24 hours. Maximum 7 days. |
 | `GET /v1/quotes/history?corridor=US-IN&amount=100` | Quotes in a time range (default 24 hours, maximum 31 days), newest first. |
 | `POST /v1/compare` | Ranked comparison for one corridor and amount (M4). JSON body, for example `{"corridor":"US-IN","amount":"100"}`. See below. |
+| `POST /v1/agent/review` | Register an explicit approval of the exact request digest. |
 | `POST /v1/agent/chat` | Ask the AI agent one question; the answer streams as server-sent events (M5). See below. |
 
 Rules: money is a decimal string; `null` means unknown; times are UTC; only live data; errors are `{"error": {"code", "message", "request_id"}}`; pages use `limit` (1–200, default 50) and `cursor` (`next_cursor` of the previous page).
@@ -74,11 +75,15 @@ Add `"include_banks": true` to get `banks`: estimated bank transfer costs (Bank 
 
 ## Agent chat (M5)
 
-`POST /v1/agent/chat` checks the body, applies a chat limit per client IP, and streams the answer of the private agent service (`agent/`, `docs/m5-plan.md` section 12) back unchanged. The Anthropic key is only in the agent service.
+Follow the [comparison contract](../docs/final-project/comparison-gate.md). The browser shows the exact
+messages locally before any chat request. Only after approval, send `{"decision":"approve","sha256":"…"}`
+to `POST /v1/agent/review`. Compute the digest over the exact UTF-8 JSON bytes of the chat body.
+Use the returned `ticket` in the `X-Chat-Approval` header of `POST /v1/agent/chat`.
+Go rejects a missing, changed, expired or reused ticket with HTTP 403 for a valid body.
+Tickets expire after two minutes. Both calls must reach the same API process. A restart clears all tickets.
+The agent service remains private. The CLI has its own local gate.
 
-```bash
-curl -sN -X POST localhost:8080/v1/agent/chat -H 'Content-Type: application/json' -d '{"messages":[{"role":"user","content":"Cheapest way to send $200 to Mexico?"}]}'
-```
+For an offline check, run `go test ./internal/httpapi -run 'TestReviewGate|TestTiming'` in `backend/`.
 
 - Body: `{"messages": [...]}`, earlier questions and answers as plain text (roles alternate, last one `user`, at most 20 user messages of 2,000 characters, 64 KB). The same checks run in the agent.
 - Events: `tool`, `text`, `done` (full answer text, cost), `fallback`, `error`. See `openapi.yaml`.

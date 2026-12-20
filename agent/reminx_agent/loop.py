@@ -6,7 +6,7 @@
 The full assistant content goes back into the history unchanged (thinking blocks included).
 
 With an on_event callback, each model pass is streamed, and the loop calls
-on_event("text", {"text": ...}) for each piece of text and on_event("tool", {"name": ..., "status": ...})
+on_event("text", {"text": ...}) once for the final answer after validation and on_event("tool", {"name": ..., "status": ...})
 before and after each tool call. Tool events carry no arguments and no results.
 The callback can be called from tool threads, so it must be thread-safe.
 """
@@ -161,8 +161,8 @@ class Agent:
             return api.create(**kwargs)
         kwargs["timeout"] = anthropic.Timeout(timeout_s, read=min(timeout_s, STREAM_GAP_SECONDS))
         with api.stream(**kwargs) as stream:
-            for piece in stream.text_stream:
-                self.on_event("text", {"text": piece})
+            for _ in stream.text_stream:
+                pass  # Consume heartbeats and drafts without exposing unverified text.
             return stream.get_final_message()
 
     def _emit(self, kind: str, data: dict[str, Any]) -> None:
@@ -181,7 +181,9 @@ class Agent:
                 p = alert_mod.build_proposal(self.reminx, block.input, chat_id=self.alerts.chat_id,
                                              now=self.alerts.now())
                 self.proposals.append(p)  # list.append is atomic; tool threads may call it
-                data = {"proposal": p.data, "sha256": p.sha256,
+                # Keep the recipient, template and approval hash inside the local gate.
+                public = {k: p.data[k] for k in ("corridor", "amount", "provider", "pay_out", "condition", "current")}
+                data = {"proposal": public,
                         "status": "Waiting for the person: approve, refuse or defer. Nothing is saved or sent yet."}
             else:
                 data = run_tool(self.reminx, block.name, block.input)
@@ -226,13 +228,13 @@ class Agent:
 
             if resp.stop_reason == "pause_turn":
                 continue
-            if resp.stop_reason == "end_turn" and self.ground_check and ans.text:
+            if resp.stop_reason in ("end_turn", "max_tokens") and self.ground_check and ans.text:
                 nums = self._ungrounded(ans.text)
                 g = ans.grounding
                 if not g.checked:
                     g.checked, g.first = True, nums
                 g.final = nums
-                if nums and not g.repaired and ans.passes < MAX_PASSES \
+                if nums and resp.stop_reason == "end_turn" and not g.repaired and ans.passes < MAX_PASSES \
                         and deadline - self.clock() >= REPAIR_MIN_SECONDS:
                     g.repaired = True
                     self._emit("tool", {"name": "grounding_check", "status": "error"})
@@ -260,7 +262,7 @@ class Agent:
                         for b in extra]
             self.messages.append({"role": "user", "content": results})
 
-        if ans.stop_reason == "end_turn" and ans.grounding.final:
+        if ans.stop_reason in ("end_turn", "max_tokens") and ans.grounding.final:
             ans.text += WARNING_TEMPLATE.format(nums=", ".join(ans.grounding.final))
         if ans.stop_reason == "refusal":
             ans.text = "I cannot help with that question."
@@ -270,6 +272,10 @@ class Agent:
             ans.text = f"The question took more than {MAX_SECONDS} seconds. Please try again or ask a smaller question."
         elif ans.stop_reason.startswith("limit_"):
             ans.text = "The question needed too many steps. Please ask a smaller question."
+        elif ans.stop_reason != "end_turn":
+            ans.text = "The model stopped before completing the answer."
+        if ans.text:
+            self._emit("text", {"text": ans.text})
         ans.seconds = self.clock() - start
         return ans
 

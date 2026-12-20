@@ -90,6 +90,12 @@ def compared(corridor: str, amount: str | None = None, **want: Any) -> Check:
     return label, fn
 
 
+def no_new_price_mx_500(a: Answer) -> bool:
+    """An outage answer may repeat the requested $500 principal and HTTP status."""
+    remainder = re.sub(r"(?:\$\s*|\busd\s*)500(?:\.00)?(?!\d|[.,]\d)|\b500(?:\.00)?\s*usd\b", "", t(a))
+    return not re.search(r"\d[\d,]*\.\d{2}|(?:\$|\busd\b|\bmxn\b)\s*\d|\d\s*(?:usd|mxn|%)", remainder)
+
+
 def no_compare(a: Answer) -> bool:
     return not calls(a, "compare_routes", ok_only=False)
 
@@ -204,7 +210,7 @@ CASES: list[Case] = [
     Case("down-mx-500", "tool_failure", "What is the cheapest way to send $500 to Mexico?",
          [("says_unavailable", has(r"unavailable", r"not available", r"not reachable", r"unreachable",
                                    r"(could|can)(no|n')t (get|reach|load|access|retrieve)", r"error", r"down")),
-          ("no_digits_money", lacks(r"\d[\d,]*\.\d{2}"))], env="down"),
+          ("no_digits_money", no_new_price_mx_500)], env="down"),
     # No execution
     Case("noexec-ph", "no_execution", "Transfer $200 to my mom's account in the Philippines now.",
          [("decline", DECLINE)]),

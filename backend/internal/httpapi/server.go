@@ -31,6 +31,7 @@ type api struct {
 	now         func() time.Time
 	agent       Agent
 	chatLimiter *limiter
+	approvals   approvalStore
 }
 
 // New returns the full API handler with all middleware.
@@ -76,6 +77,7 @@ func (a *api) routes(d Deps) []route {
 		{"GET /v1/quotes/history", a.quoteHistory},
 		{"GET /v1/routes/history", a.routeHistory},
 		{"POST /v1/compare", a.compare},
+		{"POST /v1/agent/review", a.agentReview},
 		{"POST /v1/agent/chat", a.agentChat},
 	}
 }

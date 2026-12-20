@@ -1,13 +1,60 @@
 # Reminx
 
-Reminx is a read-only cross-border payment intelligence platform. It collects remittance quotes, reference FX rates, stablecoin exchange bids and on-chain network fees, and keeps their history. It does not move money.
+Reminx compares the cost of sending money across borders. It does not transfer money.
+The Python agent selects tools, reads quotes from a Go API and checks numbers in its answers.
+The web and terminal chats require approval before each question.
+The command line also supports Telegram price alerts. A person must approve each alert.
 
-Status (2026-12-16): **M1 approved.** **M2:** 4 hourly ingestion jobs run on Railway into `reminx`, with a daily backup; retention plan in `docs/m2-step5-retention-plan.md`. **M3:** read-only Go API in `backend/`, live at `https://api-production-3e0814a7.up.railway.app`. M1 demo: `docs/m1-demo.md`. History: `docs/implementation-log.md`.
+## Run the final project offline
+
+Use macOS or Linux, Python 3.12 and [uv](https://docs.astral.sh/uv/).
+Keep the full repository, including `ingestion/src/config.ts` for the quote amount test.
+Start in the repository root. The first setup can require internet access for dependencies.
+The tests and simulated demo require no account, API key or database.
+
+```bash
+cd agent
+uv sync --locked
+uv run --locked pytest -q
+uv run --locked python -m reminx_agent.demo
+```
+
+Inspect the **SEEDED DEMO** proposal. Enter `approve`, `refuse` or `defer`.
+Approval creates a local preview when the synthetic quote changes from 1977.11 to 1995.50 MXN.
+The threshold is 1990 MXN. The default demo sends no message. Refusal and deferral create no alert.
+The demo uses a scripted price change. It does not call Claude.
+
+To compare the scripted failure and recovery, stay in `agent/` and run both commands.
+
+```bash
+uv run --locked python -m evals.controlled_failure --offline --no-recovery
+uv run --locked python -m evals.controlled_failure --offline
+```
+
+| What to inspect | Where to start |
+|---|---|
+| Agent loop, state and limits | [Agent.ask](agent/reminx_agent/loop.py) |
+| Model permissions and read tools | [Policy](agent/reminx_agent/policy.py) and [tools](agent/reminx_agent/tools.py) |
+| Review a comparison before Claude receives it | [Approval contract](docs/final-project/comparison-gate.md) and [local web simulation](web/README.md) |
+| Stablecoin duration estimates | [Timing sources and limits](docs/final-project/route-timing.md) |
+| Human decision and delivery | [Gate contract](docs/final-project/gate-contract.md) and [alert checks](agent/reminx_agent/alerts.py) |
+| Failure, recovery and limits | [Controlled failure](docs/final-project/controlled-failure.md) |
+| Tests run and remaining risks | [Review evidence](docs/final-project/review-evidence.md) |
+| Live setup and historical evaluation results | [Agent guide](agent/README.md) |
+
+Keep `agent/.env`, `agent/state/` and raw conversation logs private.
+Use synthetic inputs. The live chat transmits user text to Anthropic and incurs costs.
+
+## Platform and ingestion reference
+
+The remaining instructions describe the data pipeline. The offline agent demo does not require Railway.
 
 ## Repository
 
 | Path | Content |
 |---|---|
+| `agent/` | Python agent, evaluation cases, seeded demo and tests |
+| `web/` | Web dashboard and chat |
 | `REMINX_PRODUCT_DESIGN.md` | Product and technical design |
 | `docs/` | Source register, ADRs, M1 plan, implementation log, Money Map review |
 | `database/migrations/` | Versioned SQL. This is the schema source of truth. |

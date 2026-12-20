@@ -1,7 +1,11 @@
+import { webcrypto, createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import { SseParser, streamChat, type ChatEvent } from "@/lib/sse";
 
+if (!crypto.subtle) Object.defineProperty(crypto, "subtle", {value: webcrypto.subtle});
+
+const approvedBody = JSON.stringify({ messages: [{ role: "user", content: "q" }] });
 const STREAM = [
   ": ping\n\n",
   'event: tool\ndata: {"name":"compare_routes","status":"start"}\n\n',
@@ -24,7 +28,7 @@ function bodyFrom(text: string, chunkSize: number): ReadableStream<Uint8Array> {
 }
 
 function fakeFetch(res: Response) {
-  return vi.fn(async () => res) as unknown as typeof fetch;
+  return vi.fn(async () => res).mockResolvedValueOnce(Response.json({ticket:"once"})) as unknown as typeof fetch;
 }
 
 describe("SseParser", () => {
@@ -62,12 +66,18 @@ describe("streamChat", () => {
     const seen: string[] = [];
     const last = await streamChat(
       [{ role: "user", content: "Cheapest to Mexico for $100?" }],
-      { base: "https://api.test", fetch: f, onEvent: (e) => seen.push(e.kind) },
+      { approvedBody: JSON.stringify({messages: [{ role: "user", content: "Cheapest to Mexico for $100?" }]}), base: "https://api.test", fetch: f, onEvent: (e) => seen.push(e.kind) },
     );
     expect(seen).toEqual(["tool", "tool", "text", "text", "done"]);
     expect(last.kind).toBe("done");
     if (last.kind === "done") expect(last.text).toBe("Wise gives 1,958.78 MXN.");
-    const [url, init] = (f as unknown as ReturnType<typeof vi.fn>).mock.calls[0]!;
+    const calls = vi.mocked(f).mock.calls;
+    const [url, init] = calls[1]!;
+    expect(calls[0]![0]).toBe("https://api.test/v1/agent/review");
+    expect(JSON.parse(calls[0]![1]!.body as string)).toEqual({
+      decision: "approve", sha256: createHash("sha256").update(init!.body as string).digest("hex"),
+    });
+    expect(new Headers(init!.headers).get("X-Chat-Approval")).toBe("once");
     expect(url).toBe("https://api.test/v1/agent/chat");
     expect(JSON.parse((init as RequestInit).body as string)).toEqual({
       messages: [{ role: "user", content: "Cheapest to Mexico for $100?" }],
@@ -77,20 +87,20 @@ describe("streamChat", () => {
   it("decodes UTF-8 cut across byte chunks", async () => {
     const text = 'event: done\ndata: {"text":"1–3 días ✓","stop_reason":"end_turn","passes":1,"tools":0,"cost_usd":0,"seconds":1,"model":null,"request_id":null}\n\n';
     const f = fakeFetch(new Response(bodyFrom(text, 1), { status: 200 }));
-    const last = await streamChat([{ role: "user", content: "q" }], { base: "", fetch: f, onEvent: () => {} });
+    const last = await streamChat([{ role: "user", content: "q" }], { approvedBody, base: "", fetch: f, onEvent: () => {} });
     expect(last.kind === "done" && last.text).toBe("1–3 días ✓");
   });
 
   it("returns an error event such as budget_exhausted", async () => {
     const f = fakeFetch(new Response('event: error\ndata: {"code":"budget_exhausted","message":"daily limit","request_id":"r2"}\n\n', { status: 200 }));
-    const last = await streamChat([{ role: "user", content: "q" }], { base: "", fetch: f, onEvent: () => {} });
+    const last = await streamChat([{ role: "user", content: "q" }], { approvedBody, base: "", fetch: f, onEvent: () => {} });
     expect(last).toMatchObject({ kind: "error", code: "budget_exhausted" });
   });
 
   it("reports a stream that ends without a final event", async () => {
     const f = fakeFetch(new Response('event: text\ndata: {"text":"half"}\n\n', { status: 200, headers: { "X-Request-Id": "r3" } }));
     const seen: ChatEvent[] = [];
-    const last = await streamChat([{ role: "user", content: "q" }], { base: "", fetch: f, onEvent: (e) => seen.push(e) });
+    const last = await streamChat([{ role: "user", content: "q" }], { approvedBody, base: "", fetch: f, onEvent: (e) => seen.push(e) });
     expect(last).toMatchObject({ kind: "error", code: "stream_ended", request_id: "r3" });
     expect(seen.at(-1)).toEqual(last);
   });
@@ -100,20 +110,27 @@ describe("streamChat", () => {
       status: 429,
       headers: { "Retry-After": "12", "Content-Type": "application/json" },
     }));
-    const err = await streamChat([{ role: "user", content: "q" }], { base: "", fetch: f, onEvent: () => {} }).catch((e) => e);
+    const err = await streamChat([{ role: "user", content: "q" }], { approvedBody, base: "", fetch: f, onEvent: () => {} }).catch((e) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({ status: 429, code: "rate_limited", requestId: "r4", retryAfterSeconds: 12 });
   });
 
   it("throws ApiError on 503 (chat off)", async () => {
     const f = fakeFetch(new Response('{"error":{"code":"agent_unavailable","message":"chat is off","request_id":"r5"}}', { status: 503 }));
-    const err = await streamChat([{ role: "user", content: "q" }], { base: "", fetch: f, onEvent: () => {} }).catch((e) => e);
+    const err = await streamChat([{ role: "user", content: "q" }], { approvedBody, base: "", fetch: f, onEvent: () => {} }).catch((e) => e);
     expect(err).toMatchObject({ status: 503, code: "agent_unavailable" });
   });
 
   it("throws network_error when fetch fails", async () => {
     const f = vi.fn(async () => { throw new TypeError("Failed to fetch"); }) as unknown as typeof fetch;
-    const err = await streamChat([{ role: "user", content: "q" }], { base: "", fetch: f, onEvent: () => {} }).catch((e) => e);
+    const err = await streamChat([{ role: "user", content: "q" }], { approvedBody, base: "", fetch: f, onEvent: () => {} }).catch((e) => e);
     expect(err).toMatchObject({ status: 0, code: "network_error" });
   });
+});
+
+it("rejects edits to approved text before registration", async () => {
+  const f = vi.fn();
+  await expect(streamChat([{ role: "user", content: "changed" }], {approvedBody, fetch: f, onEvent: () => {}}))
+    .rejects.toMatchObject({code: "approval_required"});
+  expect(f).not.toHaveBeenCalled();
 });

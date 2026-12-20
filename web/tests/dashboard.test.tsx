@@ -45,6 +45,7 @@ describe("Dashboard", () => {
     expect(screen.getByRole("status", { name: /loading quotes/i })).toBeInTheDocument();
     expect(await screen.findByText(/Best direct quote:/)).toHaveTextContent("Wise — they receive 1,958.78 MXN when you pay 100.00 USD. 33 quotes compared.");
     const rows = within(screen.getByRole("table", { name: /Direct quotes/ })).getAllByRole("row");
+    expect(rows[1]).toHaveTextContent("1–3 days (ACH)");
     expect(rows).toHaveLength(1 + 5); // header + first five routes
     expect(within(rows[1]!).getByText("1,976.76 MXN")).toBeInTheDocument();
     expect(within(rows[2]!).getByText("1,958.78 MXN")).toBeInTheDocument();

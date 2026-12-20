@@ -4,7 +4,8 @@ Written 2026-12-19, after all tuning on the dev set (evals/cases.py, 25 cases, f
 The dev set is the set the prompt and the checks were changed against (see report_rescored.md).
 
 Freeze rule
-- This file is committed BEFORE the first held-out run. The commit hash is the proof.
+- The first run preceded commit 93b2cd1. The saved questions match that commit.
+  No hash was recorded at run time. See agent/README.md for the timing disclosure.
 - After the first run, do not change the agent, the prompt, the tools or these checks because of
   held-out results. A fix found here is a new finding: write it down, fix it, and re-test it on the
   dev set or on NEW held-out cases. Then report the first held-out number, not a re-run after the fix.

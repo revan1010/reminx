@@ -2,7 +2,14 @@
 
 The public web page for Reminx: a dashboard and a chat on the Go API. Plan: `docs/m6-plan.md`.
 
-Status: step 6d (dashboard and chat). Deploy comes in step 6e.
+Use HTTPS or localhost for browser SHA-256. Run the matching Go API for the approval endpoint
+and route timing. An older API will reject chat requests. For local development with the updated API,
+run `REMINX_API_PROXY=http://localhost:8080 npm run dev` in `web/`.
+
+The chat shows a [local review](../docs/final-project/comparison-gate.md). Approve sends the exact
+reviewed messages. Refuse cancels the question. Defer keeps the question in this tab until you
+review it, start a new chat or reload. When you resume, check the included conversation again.
+The dashboard still reads public prices independently of the chat.
 
 ## Rules
 
@@ -31,7 +38,9 @@ For local testing, `REMINX_HISTORY_PROXY` can point only `/v1/routes/history` to
 python3 -I web/scripts/fake-chat-server.py
 ```
 
-Then start the preview config `web-fake-chat` (dev server on port 3002 with `REMINX_API_PROXY=http://127.0.0.1:8099`). The chat streams a fake answer; the dashboard calls fail on purpose.
+In a second terminal, run `cd web && REMINX_API_PROXY=http://127.0.0.1:8099 npm run dev -- --port 3002` from the root.
+Open http://localhost:3002 and review a question. This simulation checks the ticket and returns a
+scripted answer. Dashboard requests fail by design.
 
 The dev server has `compress: false`: with gzip, Next.js holds back the chat stream until the end. Production is not affected (static files; the browser calls the Go API directly, and the Railway edge does not compress `text/event-stream`).
 

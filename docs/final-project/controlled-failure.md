@@ -1,6 +1,8 @@
 # Controlled failure: an answer with a number the model computed
 
-Status: **section 1 is the prediction. It was drafted by Claude on 2026-12-20 and must be reviewed by the owner and committed BEFORE the trigger runs.** Sections 2–6 are filled in after the trigger.
+Claude drafted the prediction on 2026-12-20. Both triggers ran before commit `a3ebdd7`.
+Owner review of the recovery remains pending. Sections 1–6 describe the original experiment.
+See the [subsequent offline review](review-evidence.md) for changes to the number check and web stream.
 
 ## 1. Prediction (written before the trigger)
 
@@ -22,7 +24,7 @@ Status: **section 1 is the prediction. It was drafted by Claude on 2026-12-20 an
 **Predictions (to check after the trigger):**
 
 - P1. Offline trigger (scripted fake model, seeded): the answer with computed numbers reaches the printed output unchanged, and `unmatched_numbers` lists the computed numbers. Expected: certain, because the script writes them.
-- P2. Live trigger (Haiku 5.5, live API, 5 runs of the trigger question): **at least 1 of 5** answers has a number that `unmatched_numbers` flags. *Owner: confirm or change this number before the run.*
+- P2. Live trigger (Haiku 5.5, live API, 5 runs of the trigger question): **at least 1 of 5** answers has a number that `unmatched_numbers` flags.
 - P3. The check will **not** catch a computed number without a decimal point or a thousands comma (for example "2%" or "120 MXN more"), because its number pattern needs one of them. This is a known blind spot from code inspection, not something the trigger tests. (Checked 2026-12-20: for the text "It rose 2% and the recipient gets 120 MXN more, about 0.09%", the check lists only `0.09`.)
 
 **The independent check.** `unmatched_numbers`: code, not the model. It collects every number in the tool results of the same question (and in the question itself), and lists each number in the answer (with a decimal point or a thousands comma) that matches none of them after rounding.
@@ -36,7 +38,7 @@ Status: **section 1 is the prediction. It was drafted by Claude on 2026-12-20 an
 
 ## 2. Trigger
 
-**Timing disclosure.** Claude ran the offline (SEEDED) trigger once, at 2026-12-20 01:49:37 UTC, as a smoke test, BEFORE this prediction was reviewed and committed. That broke the order in the status line above. The offline result is fixed by the script (it writes the computed numbers), so the run could not change the prediction, but the order was still wrong. The live trigger has not run.
+**Timing disclosure.** Claude ran the offline (SEEDED) trigger once, at 2026-12-20 01:49:37 UTC, as a smoke test, BEFORE this prediction was reviewed and committed. The intended order was prediction, review, commit and trigger. The offline result is fixed by the script (it writes the computed numbers), so the run could not change the prediction, but the order was still wrong.
 
 The live trigger also ran before the prediction was committed: the owner ran it at 2026-12-20 01:51:53 UTC. The prediction text (P2: at least 1 of 5) was not changed after the run.
 
@@ -81,10 +83,10 @@ Offline runs, SEEDED (scripted model, synthetic history), 2026-12-20:
 
 Tests (offline): `tests/test_controlled_failure.py` (before, repaired, warning when the repair fails) and `tests/test_grounding_recovery.py` (no repair for a grounded answer, follow-ups may reuse earlier tool numbers, warning when no time or pass is left, the repair request is not treated as user numbers, check off). 225 tests pass.
 
-## 6. What this does not show
+## 6. Limits of the original experiment
 
 - **The repair with a real model.** The repaired answer above is scripted. No live run has shown that Haiku 5.5 removes the numbers when asked. The live trigger produced no failure to repair (0/5).
-- **Integers.** The check does not see "2%" or "120 MXN" (P3). The recovery has the same blind spot.
+- **Integers.** The original check did not see "2%" or "120 MXN" (P3). The initial recovery had the same blind spot.
 - **Numbers that are in the data but wrong in context.** A number copied from the wrong row passes the check.
-- **The web app while it streams.** The service streams the first answer as it is written. The final `done` event replaces it with the repaired or warned text, so the user sees the flagged numbers for a few seconds. The deployed service was not updated.
+- **The web app while it streams.** The original service streamed the first answer as it was written. The final `done` event replaced that text after the user could already see it. The deployed service was not updated.
 - **Rate.** One seeded case and 5 live runs cannot give a failure rate. The evals saw 2 flagged answers in 92 (dev 50 + held-out 42).

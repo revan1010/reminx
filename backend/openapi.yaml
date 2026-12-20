@@ -240,8 +240,44 @@ paths:
         "500": { $ref: "#/components/responses/Error" }
         "504": { $ref: "#/components/responses/Error" }
 
+  /v1/agent/review:
+    post:
+      summary: Register explicit approval for one exact chat request.
+      description: Send only the SHA-256 of the reviewed UTF-8 JSON bytes. Refuse and defer stay local.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision, sha256]
+              properties:
+                decision: { type: string, enum: [approve] }
+                sha256: { type: string, pattern: '^[0-9a-fA-F]{64}$' }
+      responses:
+        "200":
+          description: Single-use ticket valid for two minutes in this API process.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ticket]
+                properties:
+                  ticket: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
   /v1/agent/chat:
     post:
+      parameters:
+        - name: X-Chat-Approval
+          in: header
+          required: true
+          schema: { type: string }
+          description: Single-use ticket from POST /v1/agent/review for these exact bytes.
       summary: Ask the Reminx agent one question; the answer streams as server-sent events (M5).
       description: |
         Read-only AI agent (Claude) that answers remittance questions with Reminx data. It calls the
@@ -255,7 +291,7 @@ paths:
         code `budget_exhausted`). Questions and tool results are sent to Anthropic.
 
         The 200 response is `text/event-stream`. Events (each `data` is one JSON object):
-        `tool` {name, status: start | done | error}; `text` {text} (a piece of the answer);
+        `tool` {name, status: start | done | error}; `text` {text} (the final checked answer);
         `done` {text (the full answer: show this one), stop_reason, passes, tools, tokens, cost_usd,
         seconds, model, request_id}; `fallback` {reason, text} (plain results without AI text when
         the model is not available); `error` {code, message, request_id} with code budget_exhausted,
@@ -272,6 +308,7 @@ paths:
           content:
             text/event-stream:
               schema: { type: string }
+        "403": { $ref: "#/components/responses/Error" }
         "400": { $ref: "#/components/responses/Error" }
         "413": { $ref: "#/components/responses/Error" }
         "415": { $ref: "#/components/responses/Error" }
@@ -588,13 +625,22 @@ components:
         `alternatives`. Math (percent values in the fee tables): Q1 = (B − B × fee%) / (price × (1 + spread%));
         Q2 = Q1 − send fee (USD); sold = Q2 × best bid × (1 − trade%)^trades × (1 − extra%);
         recipient = sold − withdrawal fees − stamp duty.
-      required: [rank, direct_rank, route_id, funding_method, asset, chain, offramp, sender_total, recipient_amount,
+      required: [rank, direct_rank, route_id, timing, funding_method, asset, chain, offramp, sender_total, recipient_amount,
         effective_rate, benchmark_recipient, implied_cost_pct, implied_cost, fees_checked_on, flags, legs, alternatives]
       properties:
         rank: { type: integer, minimum: 1 }
         direct_rank: { type: integer, minimum: 1, description: "Rank among the direct results (after equal rates)." }
         route_id: { type: string, description: "funding:asset:chain:offramp, like ach:usdc:base:bitso." }
         funding_method: { type: string, enum: [ach, card] }
+        timing:
+          type: object
+          description: Static Money Map estimates. Labels can describe one leg only.
+          required: [summary, funding]
+          properties:
+            summary: { type: string }
+            funding: { type: string }
+            network: { type: string }
+            payout: { type: string }
         asset: { type: string, enum: [USDC, USDT] }
         chain: { type: string }
         offramp: { type: string, description: "Exchange provider slug." }

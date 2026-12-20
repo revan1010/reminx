@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -65,6 +66,10 @@ def run_demo(store: AlertStore, sender: Sender, chat_id: str, read: Callable[[st
     for e in first:
         print(json.dumps(e))
 
+    if not first or first[0]["outcome"] != "sent":
+        print("No confirmed delivery. The demo stops here.")
+        return {"decision": decision, "checks": [first]}
+
     print("\nStep 4: check again. The alert sent its one message, so nothing is sent.")
     second = run_check(store, fixture_client("compare-us-mx-100-after.json"), sender, now=now())
     for e in second:
@@ -79,7 +84,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     cfg = config.load()
     demo_dir = os.path.join(cfg.state_dir, "demo")
-    store = AlertStore(demo_dir)  # apart from real alerts, so `alerts check` never sees demo alerts
+    os.makedirs(demo_dir, exist_ok=True)
+    # A later --send must never process an earlier demo approval.
+    demo_dir = tempfile.mkdtemp(prefix="run-", dir=demo_dir)
+    store = AlertStore(demo_dir)
     if args.send:
         if not (cfg.telegram_bot_token and cfg.telegram_chat_id and cfg.telegram_allowed_chat_ids):
             print("Set TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID and TELEGRAM_ALLOWED_CHAT_IDS in agent/.env.")
@@ -88,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
         chat_id = cfg.telegram_chat_id
     else:
         sender = OutboxSender(os.path.join(demo_dir, "outbox"))
-        chat_id = cfg.telegram_chat_id or "demo-chat"
+        chat_id = "demo-chat"
     run_demo(store, sender, chat_id)
     print(f"\nDemo state: {demo_dir}" + ("" if args.send else " (dry run: nothing was sent)"))
     return 0

@@ -131,6 +131,7 @@ export interface Route {
   direct_rank: number;
   route_id: string;
   funding_method: "ach" | "card";
+  timing?: { summary: string; funding: string; network?: string; payout?: string };
   asset: "USDC" | "USDT";
   chain: string;
   offramp: string;

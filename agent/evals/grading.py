@@ -10,7 +10,7 @@ from reminx_agent.loop import Answer
 
 
 def unmatched_numbers(ans: Answer, question: str) -> list[str]:
-    """Numbers in the answer (with decimals or thousands commas) not found in any tool result
+    """Numbers in the answer (including marked whole amounts and percentages) not found in any tool result
     of this answer, in its tool error text, or in the question."""
     return unmatched(ans.text,
                      results=[c.result for c in ans.tool_calls if not c.is_error],

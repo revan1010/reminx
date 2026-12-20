@@ -60,6 +60,8 @@ export function toolText(name: string): string {
 // Plain-word text for chat errors: stream error codes and HTTP errors.
 export function chatErrorText(code: string, retryAfter?: number | null): string {
   switch (code) {
+    case "approval_required":
+      return "Approval expired or the request changed. Review and approve the question again.";
     case "budget_exhausted":
       return "The chat has reached its daily limit. Try again tomorrow. The comparison on this page still works.";
     case "rate_limited":

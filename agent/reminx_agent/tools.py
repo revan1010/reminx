@@ -366,6 +366,7 @@ def _route(r: dict[str, Any]) -> dict[str, Any]:
         "direct_rank": r["direct_rank"],
         "route_id": r["route_id"],
         "funding_method": r["funding_method"],
+        "timing": r.get("timing"),
         "asset": r["asset"],
         "chain": r["chain"],
         "offramp": r["offramp"],

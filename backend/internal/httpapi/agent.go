@@ -3,7 +3,9 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -115,9 +117,19 @@ func (a *api) agentChat(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusServiceUnavailable, "agent_unavailable", "the agent chat is not available")
 		return
 	}
+	digest := sha256.New()
+	r.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.TeeReader(r.Body, digest), r.Body}
 	req, status, code, msg := readChatRequest(w, r)
+	approved := a.approvals.consume(r.Header.Get("X-Chat-Approval"), hex.EncodeToString(digest.Sum(nil)), a.now())
 	if status != 0 {
 		writeError(w, r, status, code, msg)
+		return
+	}
+	if !approved {
+		writeError(w, r, 403, "approval_required", "review and approve this request again")
 		return
 	}
 	if !a.chatLimiter.allowRequest(w, r) {

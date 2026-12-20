@@ -111,6 +111,13 @@ export function RoutesSection({ routes, country }: { routes: Routes | undefined;
   );
 }
 
+// Older comparison snapshots include the funding method only.
+export function routeTime(route: Route, alternate = false) {
+  if (!alternate && route.timing?.summary) return route.timing.summary;
+  if (route.funding_method === "ach") return "1–3 days (ACH)";
+  return route.timing?.payout ? route.timing.payout + " payout" : "Instant card funding";
+}
+
 export function RouteCard({ route: r }: { route: Route }) {
   const [onramp, transfer, offramp] = r.legs;
   const dest = r.legs.at(-1)?.out_currency ?? "";
@@ -120,6 +127,12 @@ export function RouteCard({ route: r }: { route: Route }) {
         {r.asset} on {chainName(r.chain)} → {venueName(r.offramp)}
       </h3>
       <p className={styles.method}>Pay by {fundingName(r.funding_method)}</p>
+      <p className={styles.meta}>Estimated timing · {routeTime(r)}</p>
+      {r.timing && <p className={styles.meta}>
+        Funding · {r.timing.funding}
+        {r.timing.network && <> · Network · {r.timing.network}</>}
+        {r.timing.payout && <> · Payout · {r.timing.payout}</>}
+      </p>}
       <p className={styles.big}>
         They receive about <strong>{formatMoney(r.recipient_amount, dest)}</strong>
       </p>

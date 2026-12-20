@@ -8,6 +8,7 @@ import (
 )
 
 var routeNotes = []string{
+	"Timing is estimated from MIT DCI Money Map. Funding, network and local payout are separate steps. Times are not guaranteed.",
 	"Routes are estimates built from exchange prices and published fees. They are not executable prices.",
 	"A route buys USDC or USDT on Coinbase, sends it on a chain, and sells it on a local exchange.",
 	"top_of_book: the best bid is used; a large order can get a worse price.",
@@ -22,6 +23,7 @@ type routesJSON struct {
 }
 
 type routeJSON struct {
+	Timing             routeTiming            `json:"timing"`
 	Rank               int                    `json:"rank"`
 	DirectRank         int                    `json:"direct_rank"`
 	RouteID            string                 `json:"route_id"`
@@ -89,7 +91,8 @@ func buildRoutes(req compareRequest, now time.Time, d *store.RouteData, ref *eng
 	}
 	for _, rt := range out.Routes {
 		j := routeJSON{
-			Rank: rt.Rank, DirectRank: rt.DirectRank, RouteID: rt.RouteID,
+			Timing: estimateTiming(rt.FundingMethod, rt.Asset, rt.Chain, rt.Offramp, d.DestinationCurrency),
+			Rank:   rt.Rank, DirectRank: rt.DirectRank, RouteID: rt.RouteID,
 			FundingMethod: rt.FundingMethod, Asset: rt.Asset, Chain: rt.Chain, Offramp: rt.Offramp,
 			SenderTotal: rt.SenderTotal, RecipientAmount: rt.RecipientAmount, EffectiveRate: rt.EffectiveRate,
 			BenchmarkRecipient: rt.BenchmarkRecipient, ImpliedCostPct: rt.ImpliedCostPct, ImpliedCost: rt.ImpliedCost,

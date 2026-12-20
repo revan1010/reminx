@@ -15,7 +15,8 @@ import {
   type Turn,
 } from "@/lib/chat";
 import { useUrlSelection, DEFAULT_SELECTION } from "@/lib/selection";
-import type { CompareResponse } from "@/lib/types";
+import { reviewFields } from "@/lib/review";
+import type { ChatMessage, CompareResponse } from "@/lib/types";
 import { amountLabel, countryInSentence, chainName, formatMoney, formatRate, venueName } from "@/lib/format";
 import styles from "./Chat.module.css";
 
@@ -27,6 +28,8 @@ interface Props {
 export function Chat({ stream = streamChat, comparison }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
+  const [review, setReview] = useState<{ messages: ChatMessage[]; body: string } | null>(null);
+  const [deferred, setDeferred] = useState<string[]>([]);
   const [announce, setAnnounce] = useState("");
   const abortRef = useRef<AbortController | null>(null);
   const nextId = useRef(1);
@@ -49,11 +52,20 @@ export function Chat({ stream = streamChat, comparison }: Props) {
   const update = (id: number, patch: (t: Turn) => Partial<Turn>) =>
     setTurns((all) => all.map((t) => (t.id === id ? { ...t, ...patch(t) } : t)));
 
-  async function ask(text: string) {
+  function ask(text: string) {
     const question = text.trim().slice(0, MAX_QUESTION_CHARS);
     if (!question || busy || left === 0) return;
-    const id = nextId.current++;
     const messages = buildHistory(turns, question);
+    setReview({ messages, body: JSON.stringify({ messages }) });
+    setDraft("");
+  }
+
+  async function approve() {
+    if (busy || abortRef.current || !review) return;
+    const { messages, body: approvedBody } = review;
+    const question = messages.at(-1)!.content;
+    const id = nextId.current++;
+    setReview(null);
     setTurns((all) => [...all, { id, question, answer: "", status: "streaming", tool: null, error: null, meta: null }]);
     setDraft("");
     setAnnounce("Answer started.");
@@ -68,7 +80,7 @@ export function Chat({ stream = streamChat, comparison }: Props) {
       else if (ev.kind === "error") update(id, () => ({ status: "error", tool: null, error: chatErrorText(ev.code) }));
     };
     try {
-      const last = await stream(messages, { signal: ac.signal, onEvent });
+      const last = await stream(messages, { approvedBody, signal: ac.signal, onEvent });
       setAnnounce(last.kind === "error" ? "The answer failed." : "Answer ready.");
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
@@ -86,6 +98,8 @@ export function Chat({ stream = streamChat, comparison }: Props) {
   function newChat() {
     abortRef.current?.abort();
     setTurns([]);
+    setDeferred([]);
+    setReview(null);
     setDraft("");
   }
 
@@ -93,12 +107,20 @@ export function Chat({ stream = streamChat, comparison }: Props) {
     <section className={styles.chat} aria-labelledby="chat-title">
       <div className={styles.head}>
         <h2 id="chat-title" className={styles.h2}>Ask Reminx</h2>
-        {turns.length > 0 && (
+        {(turns.length > 0 || deferred.length > 0 || review) && (
           <button type="button" className={styles.linkButton} onClick={newChat}>
             New chat
           </button>
         )}
       </div>
+      {review ? <RequestReview messages={review.messages} onDecision={(action) => {
+        const question = review.messages.at(-1)!.content;
+        if (action === "approve") { void approve(); return; }
+        if (action === "edit") setDraft(question);
+        if (action === "defer") setDeferred(all => [...all, question]);
+        setReview(null);
+        setAnnounce(action === "refuse" ? "Request cancelled." : "");
+      }} /> : <>
       <div className={styles.log} ref={logRef} role="log" aria-label="Chat messages">
         {turns.length === 0 && (
           <div className={styles.welcome}>
@@ -166,6 +188,11 @@ export function Chat({ stream = streamChat, comparison }: Props) {
         ))}
       </div>
       <p className={styles.sr} aria-live="polite">{announce}</p>
+      {deferred.length > 0 && <div className={styles.deferred}>
+        <span>Deferred in this chat ({deferred.length})</span>
+        <button type="button" className={styles.linkButton} disabled={busy || !!draft || !left}
+          onClick={() => {ask(deferred[0]!); setDeferred(all => all.slice(1));}}>Review deferred request</button>
+      </div>}
       {left === 0 ? (
         <p className={styles.note}>
           This chat has reached {turns.length} questions.{" "}
@@ -201,8 +228,9 @@ export function Chat({ stream = streamChat, comparison }: Props) {
           )}
         </form>
       )}
+      </>}
       <p className={styles.privacy}>
-        Questions go to Anthropic (Claude) to make the answer. Do not type personal data. The chat can make mistakes.
+        Review each request before sending it to Claude. Do not type personal data. The chat can make mistakes.
       </p>
     </section>
   );
@@ -233,4 +261,38 @@ function Breakdown({ data }: { data: CompareResponse }) {
       <p>Estimated from the best bid. It can change before you sell. {sell.checked_on ? `Fee checked ${sell.checked_on}.` : "Fee date unknown."}</p>
     </div>
   );
+}
+
+function RequestReview({messages, onDecision}: {
+  messages: ChatMessage[];
+  onDecision: (action: "approve" | "refuse" | "defer" | "edit") => void;
+}) {
+  const fields = reviewFields(messages);
+  return <section className={styles.review} aria-label="Review request">
+    <div className={styles.reviewBody}>
+      <h3>Review request</h3>
+      <p className={styles.question}>{messages.at(-1)!.content}</p>
+      <button type="button" className={styles.linkButton} onClick={() => onDecision("edit")}>Edit</button>
+      <dl>
+        <dt>Transfer amount</dt><dd>{fields.amount}</dd>
+        <dt>Destination country</dt><dd>{fields.country}</dd>
+        <dt>Delivery method</dt><dd>{fields.method}</dd>
+      </dl>
+      <p>Check these details against your question. Edit the text if a detail is missing or incorrect.</p>
+      <h4>Data sources</h4>
+      <p>Reminx may read provider quotes, price history, exchange rates, network fees and bank estimates.</p>
+      <h4>Information sent</h4>
+      <p>Reminx sends this question, the included chat history and tool results to Anthropic (Claude).
+        The agent can request comparison data. It cannot move money or send an alert.</p>
+      {messages.length > 1 && <details>
+        <summary>Included chat history ({messages.length - 1} messages)</summary>
+        {messages.slice(0,-1).map((m,i) => <p key={i}><strong>{m.role === "user" ? "You" : "Reminx"}</strong> {m.content}</p>)}
+      </details>}
+    </div>
+    <div className={styles.decisions}>
+      <button type="button" onClick={() => onDecision("approve")}>Approve</button>
+      <button type="button" onClick={() => onDecision("refuse")}>Refuse</button>
+      <button type="button" onClick={() => onDecision("defer")}>Defer</button>
+    </div>
+  </section>;
 }

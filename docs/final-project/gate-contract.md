@@ -1,6 +1,8 @@
 # Gate contract: price alert with Telegram delivery
 
-Status: **DRAFT, written by Claude on 2026-12-19. Waiting for owner review.** The owner must read, change and approve this contract and its tests (`agent/tests/test_alerts.py`) before any implementation. The commit that adds them must come before the implementation commit.
+Claude drafted the original contract. Commit `b507447` contains the initial contract and tests.
+Commit `1a5a53e` contains the implementation. This sequence does not establish personal authorship
+or owner approval. Owner sign-off is pending. Section 9 records later changes.
 
 ## 1. What the feature does
 
@@ -82,3 +84,15 @@ Hash: SHA-256 of the JSON with sorted keys, separators `,` and `:`, UTF-8.
 1. Create a bot with @BotFather in Telegram. Keep the token secret.
 2. Put `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and `TELEGRAM_ALLOWED_CHAT_IDS` in `agent/.env` (git-ignored).
 3. Send `/start` to the bot from a test account, so the bot can write to that chat.
+
+## 9. Additional controls after review
+
+- Reject an expired approval. Keep the configured Telegram ID out of the model tool result.
+- Before delivery, compare the approval time, proposal hash, corridor, provider and threshold with the decision log.
+- Reject a change of currency. Check expiry again after the quote request.
+- A dry run writes a preview only. It cannot consume a real alert.
+- Serialize checks and decisions with a local file lock. Record `delivery_unknown` on disk before the network call.
+- Stop automatic retries after an uncertain result. A confirmed rejection permits a later check.
+- These controls assume a trusted local filesystem. The hash cannot authenticate a person who controls both logs.
+
+See the [regression tests](../../agent/tests/test_review.py) and [review evidence](review-evidence.md).

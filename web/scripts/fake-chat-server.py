@@ -2,10 +2,13 @@
 
 Run:  python3 -I web/scripts/fake-chat-server.py
 Then start the dev server with REMINX_API_PROXY=http://127.0.0.1:8099
-(preview config "web-fake-chat"). Only POST /v1/agent/chat answers; the
+(preview config "web-fake-chat"). Simulates approval and chat. Other
 dashboard calls fail on purpose.
 """
+import hashlib
 import http.server
+import secrets
+import threading
 import json
 import time
 
@@ -17,12 +20,36 @@ ANSWER = [
 ]
 
 
+tickets = {}
+lock = threading.Lock()
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
-        self.rfile.read(length)
+        body = self.rfile.read(length)
+        if self.path == "/v1/agent/review":
+            review = json.loads(body)
+            if review.get("decision") != "approve":
+                return self.send_error(400)
+            ticket = secrets.token_hex(16)
+            with lock:
+                tickets[ticket] = (review["sha256"], time.monotonic() + 120)
+            payload = json.dumps({"ticket": ticket}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+        if self.path != "/v1/agent/chat":
+            return self.send_error(404)
+        with lock:
+            digest, expires = tickets.pop(self.headers.get("X-Chat-Approval"), (None, 0))
+        if time.monotonic() >= expires or digest != hashlib.sha256(body).hexdigest():
+            return self.send_error(403)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")

@@ -66,6 +66,7 @@ function parseBlock(block: string): ChatEvent | null {
 }
 
 export interface ChatOptions {
+  approvedBody: string;
   base?: string;
   fetch?: typeof fetch;
   signal?: AbortSignal;
@@ -79,15 +80,28 @@ export interface ChatOptions {
 export async function streamChat(messages: ChatMessage[], opts: ChatOptions): Promise<ChatEvent> {
   const base = (opts.base ?? API_BASE).replace(/\/+$/, "");
   const doFetch = opts.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
+  // Serialize once. The approved bytes are exactly the bytes sent to the agent proxy.
+  const body = JSON.stringify({ messages });
+  if (body !== opts.approvedBody) throw new ApiError("Review required", 403, "approval_required");
   let res: Response;
   try {
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body));
+    const sha256 = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
+    const review = await doFetch(`${base}/v1/agent/review`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision: "approve", sha256 }), signal: opts.signal,
+    });
+    if (!review.ok) throw await toApiError(review);
+    const { ticket } = await review.json();
+    if (typeof ticket !== "string" || !ticket) throw new ApiError("Review required", 403, "approval_required");
     res = await doFetch(`${base}/v1/agent/chat`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-      body: JSON.stringify({ messages }),
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream", "X-Chat-Approval": ticket },
+      body,
       signal: opts.signal,
     });
   } catch (e) {
+    if (e instanceof ApiError) throw e;
     if (e instanceof DOMException && e.name === "AbortError") throw e;
     throw new ApiError("The chat cannot be reached. Check your connection.", 0, "network_error");
   }

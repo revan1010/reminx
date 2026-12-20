@@ -67,6 +67,15 @@ func chatAPI(agentURL string, perMinute int, rl RateLimit) http.Handler {
 
 func postChat(t *testing.T, h http.Handler, body string, hdr map[string]string) *httptest.ResponseRecorder {
 	t.Helper()
+	headers := map[string]string{"X-Chat-Approval": ticket(t, h, body)}
+	for k, v := range hdr {
+		headers[k] = v
+	}
+	return rawChat(t, h, body, headers)
+}
+
+func rawChat(t *testing.T, h http.Handler, body string, hdr map[string]string) *httptest.ResponseRecorder {
+	t.Helper()
 	req := httptest.NewRequest("POST", "/v1/agent/chat", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	for k, v := range hdr {
@@ -81,7 +90,7 @@ const oneQuestion = `{"messages":[{"role":"user","content":"Cheapest way to send
 
 func TestAgentChatOff(t *testing.T) {
 	h := New(Deps{DB: fakeDB{}, Store: fakeReader{}, Log: quietLog()})
-	rec := postChat(t, h, oneQuestion, nil)
+	rec := rawChat(t, h, oneQuestion, nil)
 	if rec.Code != 503 || decodeError(t, rec).Code != "agent_unavailable" {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
 	}
@@ -116,7 +125,7 @@ func TestAgentChatBadRequests(t *testing.T) {
 		{"wrong type", oneQuestion, "text/plain", 415, "unsupported_media_type"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rec := postChat(t, h, tc.body, map[string]string{"Content-Type": tc.ctype})
+			rec := rawChat(t, h, tc.body, map[string]string{"Content-Type": tc.ctype})
 			if rec.Code != tc.status || decodeError(t, rec).Code != tc.code {
 				t.Fatalf("%d %s", rec.Code, rec.Body.String())
 			}
@@ -160,6 +169,7 @@ func TestAgentChatStreams(t *testing.T) {
 	body := `{"messages":[{"role":"user","content":"Q1"},{"role":"assistant","content":"A1"},{"role":"user","content":"Q2"}]}`
 	req, _ := http.NewRequest("POST", api.URL+"/v1/agent/chat", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Chat-Approval", ticket(t, api.Config.Handler, body))
 	req.Header.Set("X-Request-Id", "req.chat-1")
 	req.Header.Set("X-Agent-Token", "client-must-not-pass-this")
 	start := time.Now()
@@ -261,7 +271,7 @@ func TestAgentChatRateLimit(t *testing.T) {
 	}
 	// Bad bodies do not use up the chat limit.
 	for i := 0; i < 5; i++ {
-		postChat(t, h, "{}", ip("3.3.3.3"))
+		rawChat(t, h, "{}", ip("3.3.3.3"))
 	}
 	if rec := postChat(t, h, oneQuestion, ip("3.3.3.3")); rec.Code != 200 {
 		t.Fatalf("after bad bodies: %d", rec.Code)

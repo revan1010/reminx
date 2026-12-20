@@ -141,7 +141,7 @@ def test_cli_agent_gets_proposal_and_writes_nothing():  # flow step 1
     ans = agent.ask("Tell me when Wise gives 1990 MXN for $100")
     assert not ans.tool_calls[0].is_error
     assert len(agent.proposals) == 1
-    assert agent.proposals[0].sha256 in ans.tool_calls[0].result
+    assert agent.proposals[0].sha256 not in ans.tool_calls[0].result  # local gate only
 
 
 # ---- the proposal (section 3) ------------------------------------------------------

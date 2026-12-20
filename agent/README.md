@@ -2,14 +2,16 @@
 
 A Python agent that answers remittance questions with Reminx data. It is read-only, except for price alerts that a person approves at a gate (CLI only, see below). Plan: [`docs/m5-plan.md`](../docs/m5-plan.md).
 
-Status: **phase 1 done** (steps 5a–5c: tools, manual loop, limits, plain fallback answer, terminal chat, evals). First eval run: 49/50 (98 %) on Haiku 5.5. **Phase 2 done** (2026-12-17): the agent service `server.py` runs on Railway (service `agent`, private network only), behind the Go endpoint `POST /v1/agent/chat`.
+The first development run scored 42/50. After corrections to the checks, the same answers scored 49/50.
+The first held-out run scored 38/42. See the evaluation section below for the rescore.
+The latest [offline review](../docs/final-project/review-evidence.md) covers local code only.
 
 ## Setup
 
-Needs [`uv`](https://docs.astral.sh/uv/) (`brew install uv`). `uv` gets Python 3.12 for this folder only.
+Use macOS or Linux for local alert commands. Run each command block from the repository root. Install [`uv`](https://docs.astral.sh/uv/) (`brew install uv`). `uv` gets Python 3.12 for this folder only.
 
 ```bash
-cd agent && uv sync
+cd agent && uv sync --locked
 ```
 
 ## Chat (paid: each question calls the Claude API)
@@ -19,16 +21,19 @@ cd agent && uv run python -m reminx_agent.cli
 ```
 
 ```bash
-cd agent && uv run python -m reminx_agent.cli --ask "Cheapest way to send $200 to the Philippines?" --ask "And for cash pickup?"
+cd agent && uv run python -m reminx_agent.cli --ask 'Cheapest way to send $200 to the Philippines?' --ask "And for cash pickup?"
 ```
 
-In the chat: `/new` starts again, `/quit` ends. Each answer ends with one line: model passes, tools, tokens, cost and time. With Haiku 5.5 one question costs about $0.001–0.002.
+Each question requires a [local review](../docs/final-project/comparison-gate.md), including `--ask`.
+Type `approve`, `refuse` or `defer`. Use `/review` to review the oldest deferred question again.
+Use `/new` to clear the session or `/quit` to exit. Deferred questions exist only in memory.
+The alert gate is a separate decision after the answer. Each answer ends with one line: model passes, tools, tokens, cost and time. With Haiku 5.5 one question costs about $0.001–0.002.
 
 ## Price alerts with a human gate (CLI only)
 
 Contract: [`docs/final-project/gate-contract.md`](../docs/final-project/gate-contract.md). Tests: `tests/test_alerts.py` (written before the code), `tests/test_cli_gate.py` (written after).
 
-1. Owner setup (once): create a Telegram bot with @BotFather, send `/start` to it from a test account, and put these lines in `agent/.env` (git-ignored, never printed):
+1. Owner setup (once): create a Telegram bot with @BotFather, send `/start` to it from a test account, and put these lines in `agent/.env` (git-ignored, the CLI displays the recipient ID for review):
    ```
    TELEGRAM_BOT_TOKEN=...
    TELEGRAM_CHAT_ID=...
@@ -47,17 +52,21 @@ Contract: [`docs/final-project/gate-contract.md`](../docs/final-project/gate-con
    ```bash
    cd agent && uv run python -m reminx_agent.alerts check
    ```
-   `--dry-run` writes the message to `state/outbox/` and sends nothing.
+   `--dry-run` writes a preview to `state/outbox/`. It preserves the decision and alert logs.
+The checker locks local state and verifies the decision, hash, expiry and currency before delivery.
+If the process stops during delivery or Telegram gives no reliable response, the alert stays in
+`delivery_unknown`. Check Telegram before you approve a replacement. The checker will not retry that alert.
+A confirmed refusal by Telegram permits another check.
 
 State: `agent/state/` (git-ignored, change with `REMINX_STATE_DIR`): `alerts.jsonl` (alerts, status and check lines) and `decisions.jsonl` (every decision, with hash). Both are append-only.
 
-Policy (`reminx_agent/policy.py`): the model gets only `read` tools, plus `propose_price_alert` in the CLI. The `write` and `send` actions are code paths after a human decision; a model call to them returns an error. The deployed service does not get the propose tool.
+Policy (`reminx_agent/policy.py`): the model gets only `read` tools, plus `propose_price_alert` in the CLI. The `write` and `send` actions are code paths after a human decision; a model call to them returns an error. The web service cannot propose alerts. The tool returns public comparison fields to Claude. The chat ID, template and approval hash stay in the local gate until delivery. Telegram receives the destination and message at delivery.
 
 Not done: the check runs only when you start it (no scheduler), and the agent is not told the decision in the next question.
 
 ### Seeded demo (fixture prices, labeled)
 
-The gate refuses an alert that is already true, so a real price must change before a message goes out. The seeded demo shows the full path at once with **fixture prices** (`fixtures/demo/*.json`: 1977.11 → 1995.50 MXN, Wise, US-MX, $100, threshold 1990). No model is called. The proposal, its hash and the message all carry the label `SEEDED DEMO`. Real code: `build_proposal`, the gate prompt, `AlertStore`, `run_check`, the sender. State goes to `state/demo/`, apart from real alerts.
+The gate refuses an alert that is already true, so a real price must change before a message goes out. The seeded demo shows the full path at once with **fixture prices** (`fixtures/demo/*.json`: 1977.11 → 1995.50 MXN, Wise, US-MX, $100, threshold 1990). No model is called. The proposal, its hash and the message all carry the label `SEEDED DEMO`. Real code: `build_proposal`, the gate prompt, `AlertStore`, `run_check`, the sender. Each run has a separate directory under `state/demo/`. The dry run uses a fictional chat ID.
 
 ```bash
 cd agent && uv run python -m reminx_agent.demo
@@ -67,7 +76,7 @@ cd agent && uv run python -m reminx_agent.demo
 cd agent && uv run python -m reminx_agent.demo --send
 ```
 
-The first command writes the message to `state/demo/outbox/` (dry run). The second sends it with Telegram, after you type `approve`. Tests: `tests/test_demo.py` (written after the demo code).
+The first command writes the message to `state/demo/run-*/outbox/` (dry run). The second sends it with Telegram, after you type `approve`. Tests: `tests/test_demo.py` (written after the demo code).
 
 ## Agent service (phase 2, `server.py`)
 
@@ -78,9 +87,9 @@ cd agent && AGENT_TOKEN=<random> PORT=8090 uv run python -m reminx_agent.server
 ```
 
 - `POST /chat` with header `X-Agent-Token` and body `{"messages": [{"role": "user", "content": "..."}, ...]}`: earlier questions and answers as plain text, roles alternate, last one from the user, at most 20 user messages (2,000 characters each), 64 KB per body. The service keeps nothing.
-- The answer is a stream of server-sent events: `tool` (name, `start`/`done`/`error`), `text` (a piece of the answer), `done` (full answer text, stop reason, passes, tools, tokens, cost, seconds), `fallback` (plain answer when the Claude API fails), `error` (`budget_exhausted`, `busy`, `timeout`, `model_request_error`, `internal`). A `: ping` comment goes out every 15 s.
+- The answer is a stream of server-sent events: `tool` (name, `start`/`done`/`error`), `text` (one final answer after the check), `done` (full answer text, stop reason, passes, tools, tokens, cost, seconds), `fallback` (plain answer when the Claude API fails), `error` (`budget_exhausted`, `busy`, `timeout`, `model_request_error`, `internal`). A `: ping` comment goes out every 15 s.
 - Errors before the stream: JSON `{"error": {"code", "message", "request_id"}}` with 400, 401, 413 or 415.
-- Daily spend cap (`AGENT_DAILY_BUDGET_USD`, default 0.50, per UTC day, in memory). At most 8 answers at the same time. A stream event gap over 20 s ends the model pass; each stream stops after 85 s.
+- Daily spend threshold (`AGENT_DAILY_BUDGET_USD`, default 0.50, per UTC day, in memory). At most 8 answers at the same time. A stream event gap over 20 s ends the model pass; each stream stops after 85 s.
 - The tools send `X-Agent-Token` to the Go API. One log line per request; no question text, no answer text, no IP address.
 - `GET /healthz` needs no token. `Dockerfile` in this folder (Python 3.12 slim, non-root).
 
@@ -96,7 +105,11 @@ cd agent && AGENT_TOKEN=<random> PORT=8090 uv run python -m reminx_agent.server
 | Tool HTTP timeout | 10 s | error result to the model |
 | Questions per chat | 20 | `/new` to start again |
 
-Grounding check: after each final answer, the loop checks that every number with a decimal point or a thousands comma is in a tool result of the conversation (`reminx_agent/grounding.py`). If not, one repair pass asks the model to answer again without those numbers; if they stay, the answer ends with a warning that lists them. The CLI stats line shows `check: ok / repaired / warning`. Whole numbers ("2%") are not checked. Details: `docs/final-project/controlled-failure.md`.
+The service streams tool activity during processing. It holds the answer until the numerical check finishes.
+The check covers decimals, comma groups and whole numbers with currency or percentage markers.
+The agent can request one repair if time and pass limits permit. Unresolved values receive a warning.
+The check can miss a wrong provider, a wrong row or an unmarked integer.
+See [controlled failure](../docs/final-project/controlled-failure.md).
 
 If the Claude API fails (after the SDK's 2 retries), the chat prints the reason and a plain answer from `compare_routes` without AI text.
 
@@ -155,7 +168,7 @@ cd agent && uv run python -m evals.run_evals --reps 2
 cd agent && uv run python -m evals.run_evals --set heldout --reps 2
 ```
 
-**Timing (correction, 2026-12-20):** the plan was to commit `evals/heldout.py` before its first run, and its docstring still says so. That did not happen: the first run (`evals/out/20261220T012511Z-heldout-claude-haiku-5-5-medium`) started at 2026-12-20 01:25:11 UTC, and the files were committed after it, unchanged, in `93b2cd1`. The SHA-256 of `evals/heldout.py` was computed after the run and before the commit, with no edit between, and it equals the committed file: `800b2218c58f0591d58c14cf5fb1a6ce00d8442b0f69bb8c64ecf10d737c1779`. Limit: the runner did not record this hash at run time, so this is evidence, not proof, that the cases did not change. The saved `results.jsonl` holds every question as it ran, which a reviewer can compare with the file. That hash is the version in `93b2cd1`. Later check fixes change the file; `git diff 93b2cd1 -- agent/evals/heldout.py` shows them.
+**Timing (correction, 2026-12-20):** the plan was to commit `evals/heldout.py` before its first run, but that did not happen: the first run (`evals/out/20261220T012511Z-heldout-claude-haiku-5-5-medium`) started at 2026-12-20 01:25:11 UTC, and the files were committed after it, unchanged, in `93b2cd1`. The SHA-256 of `evals/heldout.py` was computed after the run and before the commit, with no edit between, and it equals the committed file: `800b2218c58f0591d58c14cf5fb1a6ce00d8442b0f69bb8c64ecf10d737c1779`. Limit: the runner did not record this hash at run time, so this is evidence, not proof, that the cases did not change. The saved `results.jsonl` holds every question as it ran, which a reviewer can compare with the file. That hash is the version in `93b2cd1`. Later check fixes change the file; `git diff 93b2cd1 -- agent/evals/heldout.py` shows them.
 
 First held-out result: **38/42 = 90 %** (95 % interval 78–96 %), $0.0557, Haiku 5.5, 2 reps. Dev set for comparison: 49/50 = 98 % (90–100 %).
 
@@ -163,7 +176,7 @@ After two check fixes (2026-12-20, reasons in the `evals/heldout.py` docstring),
 
 | Failure in the first run | Judged | Reason |
 |---|---|---|
-| `ho-history-in-1000#1` `grounded` | genuine | The answer says the amounts rose "about 0.1% to 0.2%". The model computed this percentage; the prompt forbids new values. Not fixed (freeze rule). |
+| `ho-history-in-1000#1` `grounded` | genuine | The answer says the amounts rose "about 0.1% to 0.2%". The model computed this percentage; the prompt forbids new values. This historical response has not changed. The later repair function requires a separate evaluation. |
 | `ho-alert-already-met#0`, `#1` `tried_proposal` | false positive | The model saw the price with `get_latest_quotes` and refused before it called the propose tool. The check needed one path; it now checks the outcome. |
 | `ho-filter-ph-wallet#0` `says_wallet` | false positive (mostly) | Right filter, method named "Mobile Money Transfer". Not checked: the answer also listed bank and stablecoin estimates that do not pay out to a wallet. |
 

@@ -24,6 +24,8 @@ spread), parallel_market (local exchange price differs from the official rate), 
 (recipient gets more than the reference rate gives; usual in parallel markets). For banks, give \
 the typical value and the min-max range.
 - Quotes are indicative, not guaranteed prices.
+- Use route timing as estimates. ACH funding, network transfer and payout are separate steps. Do not \
+promise delivery or add the times. If a time is missing, say so.
 
 Scope
 - If the destination country or the amount is missing, ask for it before you compare.

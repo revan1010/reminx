@@ -98,3 +98,11 @@ describe("market note and helpers", () => {
     expect(formatCheckDate(null)).toBe("unknown");
   });
 });
+
+it("shows estimated funding and destination payout separately", () => {
+  const routes = structuredClone(mx.routes!);
+  routes.results[0]!.timing = { summary: "1–3 days (ACH)", funding: "1–3 days", network: "Under 1 min", payout: "10–45 min" };
+  render(<RoutesSection routes={routes} country="Mexico" />);
+  expect(screen.getAllByText(/Estimated timing · 1–3 days/).length).toBeGreaterThan(0);
+  expect(screen.getByText(/Network · Under 1 min/)).toHaveTextContent("Payout · 10–45 min");
+});

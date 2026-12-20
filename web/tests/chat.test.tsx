@@ -77,6 +77,7 @@ describe("Chat", () => {
     render(<Chat stream={stream} />);
     fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "Cheapest to PH?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     expect(await screen.findByText("Comparing providers, routes and banks…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
     await act(async () => release());
@@ -91,9 +92,11 @@ describe("Chat", () => {
     const stream = fakeStream([DONE]);
     render(<Chat stream={stream} />);
     fireEvent.click(screen.getAllByRole("button", { name: /cheapest way/ })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await screen.findByText(/Answer in/);
     fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "And cash pickup?" } });
     fireEvent.keyDown(screen.getByLabelText("Your question"), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(stream).toHaveBeenCalledTimes(2));
     expect(stream.mock.calls[1]![0]).toEqual([
       { role: "user", content: "What is the cheapest way to send $200 to the Philippines?" },
@@ -107,6 +110,7 @@ describe("Chat", () => {
     render(<Chat stream={fakeStream([evil])} />);
     fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "q" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     const log = await screen.findByRole("log");
     await screen.findByText(/Answer in/);
     expect(log.querySelector("script")).toBeNull();
@@ -121,15 +125,18 @@ describe("Chat", () => {
     render(<Chat stream={stream} />);
     fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "q1" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     expect(await screen.findByText(/daily limit/)).toBeInTheDocument();
     stream.mockImplementationOnce(async () => { throw new ApiError("m", 429, "rate_limited", "r", 9); });
     fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "q2" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     expect(await screen.findByText("Too many questions. Wait 9 seconds, then ask again.")).toBeInTheDocument();
     // Failed turns are not sent as history.
     stream.mockImplementationOnce(async (m: ChatMessage[]) => { expect(m).toEqual([{ role: "user", content: "q3" }]); return DONE; });
     fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "q3" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(stream).toHaveBeenCalledTimes(3));
   });
 
@@ -138,6 +145,7 @@ describe("Chat", () => {
     render(<Chat stream={fakeStream([table])} />);
     fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "q" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await screen.findByText(/Answer in/);
     const region = screen.getByRole("region", { name: "Table" });
     const t = within(region).getByRole("table");
@@ -150,6 +158,7 @@ describe("Chat", () => {
     render(<Chat stream={fakeStream([{ kind: "fallback", reason: "model_error", text: "1. Wise: 12,691.15 PHP" }])} />);
     fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "q" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     expect(await screen.findByText(/AI model is not available/)).toBeInTheDocument();
     expect(screen.getByRole("log")).toHaveTextContent("Wise: 12,691.15 PHP");
   });
@@ -161,6 +170,7 @@ describe("Chat", () => {
     render(<Chat stream={stream} />);
     fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "q" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
     expect(await screen.findByText("Stopped.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
@@ -170,8 +180,36 @@ describe("Chat", () => {
     render(<Chat stream={fakeStream([DONE])} />);
     fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "q" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await screen.findByText(/Answer in/);
     fireEvent.click(screen.getByRole("button", { name: "New chat" }));
     expect(screen.getByRole("list", { name: "Example questions" })).toBeInTheDocument();
   });
+});
+
+it("reviews locally, keeps deferred text and cancels approval after edits", async () => {
+  const stream = fakeStream([DONE]);
+  render(<Chat stream={stream} />);
+  const click = (name:string) => fireEvent.click(screen.getByRole("button", {name}));
+  const change = (value:string) => fireEvent.change(screen.getByLabelText("Your question"), {target:{value}});
+  change("Send $500 to India by cash pickup");
+  click("Send");
+  const review = screen.getByRole("region", {name:"Review request"});
+  for (const label of ["Transfer amount","Destination country","Delivery method","Data sources","Anthropic","$500","India","Cash pickup"])
+    expect(review).toHaveTextContent(label);
+  click("Defer");
+  expect(stream).not.toHaveBeenCalled();
+  click("Review deferred request");
+  click("Edit");
+  change("Send $600 to Mexico");
+  expect(screen.queryByRole("button",{name:"Approve"})).toBeNull();
+  click("Send");
+  click("Refuse");
+  expect(screen.getByLabelText("Your question")).toHaveValue("");
+  expect(stream).not.toHaveBeenCalled();
+  change("Send $700 to Mexico");
+  click("Send");
+  click("Approve");
+  await waitFor(()=>expect(stream).toHaveBeenCalledTimes(1));
+  expect(stream.mock.calls[0]![0]).toEqual([{role:"user",content:"Send $700 to Mexico"}]);
 });

@@ -21,6 +21,7 @@ import json
 import os
 import re
 import sys
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -78,6 +79,10 @@ class GateError(Exception):
 
 class SendError(Exception):
     """A message was not sent. The text never contains a secret."""
+
+
+class DeliveryUnknown(SendError):
+    """The server may have accepted the message. Do not retry automatically."""
 
 
 @dataclass
@@ -234,10 +239,22 @@ class AlertStore:
         self.alerts_path = self.dir / "alerts.jsonl"
         self.decisions_path = self.dir / "decisions.jsonl"
 
+    @contextmanager
+    def locked(self):
+        """Serialize local CLI decisions and delivery across processes. Close releases the lock."""
+        import fcntl  # Local alert commands require macOS or Linux.
+
+        self.dir.mkdir(parents=True, exist_ok=True)
+        with (self.dir / ".alerts.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            yield
+
     def _append(self, path: Path, obj: dict[str, Any]) -> None:
         self.dir.mkdir(parents=True, exist_ok=True)
         with open(path, "a", encoding="utf-8") as f:
             f.write(json.dumps(obj, separators=(",", ":"), ensure_ascii=False) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
 
     @staticmethod
     def _read(path: Path) -> list[dict[str, Any]]:
@@ -263,8 +280,12 @@ class AlertStore:
     def mark(self, alert_id: str, now: datetime, **fields: Any) -> None:
         self._append(self.alerts_path, {"type": "status", "id": alert_id, "at": now.isoformat(), **fields})
 
-    def decide(self, p: Proposal, shown_hash: str, decision: str, now: datetime) -> None:
+    def decide(self, p: Proposal, shown_hash: str, decision: str, now: datetime | None = None) -> None:
         """Record a human decision. Only approve with the shown hash makes an alert (G1–G6)."""
+        with self.locked():
+            self._decide(copy.deepcopy(p), shown_hash, decision, now or datetime.now(timezone.utc))
+
+    def _decide(self, p: Proposal, shown_hash: str, decision: str, now: datetime) -> None:
         actual = p.sha256
         line = {"at": now.isoformat(), "decision": decision, "sha256": shown_hash, "corridor": p.data.get("corridor"),
                 "provider": p.data.get("provider"),
@@ -280,6 +301,8 @@ class AlertStore:
         if shown_hash != actual:
             reject("hash_mismatch")
         if decision == "approve":
+            if now >= datetime.fromisoformat(p.data["expires_at"]):
+                reject("expired")
             if any(d["decision"] == "approve" and d["sha256"] == actual for d in self.decisions()):
                 reject("already_approved")
             self._append(self.alerts_path, {"type": "alert", "id": actual[:16], "sha256": actual,
@@ -318,13 +341,16 @@ class TelegramSender:
             resp = self._http.post(f"/bot{self.__token}/sendMessage", json={"chat_id": str(chat_id), "text": text})
         except httpx.HTTPError as e:
             # httpx error text can hold the URL, and the URL holds the token: drop the cause.
-            raise SendError(f"Telegram is not reachable ({type(e).__name__}).") from None
-        ok = False
+            raise DeliveryUnknown(f"Telegram is not reachable ({type(e).__name__}).") from None
         try:
-            ok = bool(resp.json().get("ok"))
+            result = resp.json()
         except ValueError:
-            pass
-        if resp.status_code >= 400 or not ok:
+            result = None
+        if resp.status_code >= 500 or not isinstance(result, dict) or type(result.get("ok")) is not bool:
+            raise DeliveryUnknown("Cannot verify Telegram delivery.")
+        if result["ok"] and not resp.is_success:
+            raise DeliveryUnknown("Conflicting Telegram delivery status.")
+        if not result["ok"]:
             raise SendError(f"Telegram refused the message (HTTP {resp.status_code}).")
 
 
@@ -345,25 +371,46 @@ class OutboxSender:
 # --------------------------------------------------------------------------
 
 
-def run_check(store: AlertStore, client: ReminxClient, sender: Sender, now: datetime) -> list[dict[str, Any]]:
+def run_check(store: AlertStore, client: ReminxClient, sender: Sender, now: datetime | None = None) -> list[dict[str, Any]]:
     """Check each active alert once. Reads Reminx; sends only for an intact, approved alert (C1–C5)."""
+    with store.locked():
+        return _check_locked(store, client, sender, lambda: now or datetime.now(timezone.utc))
+
+
+def _check_locked(store: AlertStore, client: ReminxClient, sender: Sender, clock: Callable[[], datetime]) -> list[dict[str, Any]]:
+    preview = isinstance(sender, OutboxSender)
+    approvals = {line["sha256"]: line for line in store.decisions() if line.get("decision") == "approve"}
     events: list[dict[str, Any]] = []
+
+    def mark(a: dict[str, Any], status: str, sends: int | None = None) -> None:
+        if not preview:
+            store.mark(a["id"], clock(), status=status, sends=a["sends"] if sends is None else sends)
 
     def event(a: dict[str, Any], outcome: str, **extra: Any) -> None:
         events.append({"alert_id": a["id"], "outcome": outcome, **extra})
-        store._append(store.alerts_path, {"type": "check", "id": a["id"], "at": now.isoformat(),
+        if preview:
+            return
+        store._append(store.alerts_path, {"type": "check", "id": a["id"], "at": clock().isoformat(),
                                           "outcome": outcome, **extra})
 
     for a in store.alerts():
         if a["status"] != "active":
             continue
         d = a["data"]
-        if sha256_of(d) != a["sha256"]:
-            store.mark(a["id"], now, status="integrity_failed", sends=a["sends"])
+        if sha256_of(d) != a["sha256"] or a["id"] != a["sha256"][:16]:
+            mark(a, "integrity_failed")
             event(a, "integrity_failed")
             continue
-        if now >= datetime.fromisoformat(d["expires_at"]):
-            store.mark(a["id"], now, status="expired", sends=a["sends"])
+        decision = approvals.get(a["sha256"])
+        expected = {"at": a["approved_at"], "corridor": d["corridor"], "provider": d["provider"],
+                    "threshold": d["condition"]["threshold"]}
+        if not decision or any(decision.get(k) != v for k, v in expected.items()):
+            mark(a, "approval_missing")
+            event(a, "approval_missing")
+            continue
+        expires = datetime.fromisoformat(d["expires_at"])
+        if clock() >= expires:
+            mark(a, "expired")
             event(a, "expired")
             continue
         try:
@@ -376,18 +423,35 @@ def run_check(store: AlertStore, client: ReminxClient, sender: Sender, now: date
             event(a, "no_data")
             continue
         q = best["quote"]
+        if q.get("receive_currency") != d["condition"]["currency"]:
+            event(a, "currency_mismatch")
+            continue
         if Decimal(q["recipient_amount"]) < Decimal(d["condition"]["threshold"]):
             event(a, "not_met", recipient_amount=q["recipient_amount"])
             continue
         text = d["message"].format(recipient_amount=q["recipient_amount"], quote_id=best["quote_id"],
                                    observed_at=q["observed_at"])
+        if clock() >= expires:  # The quote request can cross the deadline.
+            mark(a, "expired")
+            event(a, "expired")
+            continue
+        if preview:
+            sender.send(d["chat_id"], text)
+            event(a, "preview", quote_id=best["quote_id"])
+            continue
+        # Persist the claim before external I/O. A crash leaves the alert blocked for review.
+        mark(a, "delivery_unknown")
         try:
             sender.send(d["chat_id"], text)
+        except DeliveryUnknown as e:
+            event(a, "delivery_unknown", reason=str(e))
+            continue
         except SendError as e:
+            mark(a, "active")
             event(a, "send_failed", reason=str(e))
             continue
         sends = a["sends"] + 1
-        store.mark(a["id"], now, status="sent" if sends >= d["max_sends"] else "active", sends=sends)
+        mark(a, "sent", sends)
         event(a, "sent", recipient_amount=q["recipient_amount"], quote_id=best["quote_id"])
     return events
 
@@ -424,7 +488,7 @@ def main(argv: list[str] | None = None) -> int:
             return 64
         sender = TelegramSender(cfg.telegram_bot_token, set(cfg.telegram_allowed_chat_ids))
     client = ReminxClient(cfg.api_url, cfg.http_timeout_s)
-    events = run_check(store, client, sender, datetime.now(timezone.utc))
+    events = run_check(store, client, sender)
     for e in events:
         print(json.dumps(e, ensure_ascii=False))
     print(f"{len(events)} active alert(s) checked" + (" (dry run: nothing sent)" if args.dry_run else ""))

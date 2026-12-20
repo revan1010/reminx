@@ -83,6 +83,8 @@ def plain_answer(reminx: ReminxClient, question: str, last: dict[str, Any] | Non
         r = routes[0]
         lines.append(f"Best stablecoin route (estimated): {r['route_id']}: recipient gets "
                      f"{_r(r['recipient_amount'])}, cost {_r(r['implied_cost_pct'])} %, flags {', '.join(r['flags'])}")
+        if r.get("timing"):
+            lines.append(f"Estimated timing: {r['timing']['summary']}. Funding and payout are separate steps.")
     banks = (out.get("banks") or {}).get("results") or []
     if banks:
         b = banks[0]

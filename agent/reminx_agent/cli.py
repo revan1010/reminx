@@ -14,15 +14,17 @@ docs/final-project/gate-contract.md). The model never creates an alert itself.
 from __future__ import annotations
 
 import argparse
+import json
+import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Callable
 
 import anthropic
 
 from . import config
 from .alerts import DECISIONS, AlertContext, AlertStore, GateError, Proposal, render
-from .fallback import claude_error_reason, plain_answer
+from .fallback import COUNTRIES, claude_error_reason, plain_answer
 from .loop import Agent, Answer, Usage
 from .tools import ReminxClient
 
@@ -57,7 +59,7 @@ def ask_once(agent: Agent, question: str) -> Answer | None:
 
 
 def gate(proposals: list[Proposal], store: AlertStore, read: Callable[[str], str] = input,
-         now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> list[str]:
+         now: Callable[[], datetime] | None = None) -> list[str]:
     """Show each proposal and record the person's decision. End of input counts as defer."""
     done = []
     for p in proposals:
@@ -73,7 +75,7 @@ def gate(proposals: list[Proposal], store: AlertStore, read: Callable[[str], str
                 break
             print("Type approve, refuse or defer.")
         try:
-            store.decide(p, shown, answer, now=now())
+            store.decide(p, shown, answer, now=now() if now else None)
         except GateError as e:
             print(e)
             done.append("rejected")
@@ -85,8 +87,39 @@ def gate(proposals: list[Proposal], store: AlertStore, read: Callable[[str], str
     return done
 
 
+def review_question(question: str, previous: list[str]) -> str:
+    """Extract local hints. The user approves the exact question, including follow-up context."""
+    def hint(pattern: str) -> str:
+        for i, text in enumerate([question, *reversed(previous)]):
+            matches = re.findall(pattern, text, re.I)
+            if matches:
+                return ", ".join(dict.fromkeys(m[0].upper() + m[1:] for m in matches)) + (
+                    " (earlier question)" if i else "")
+        return "Not specified"
+
+    amount = hint(r"(?:\$\s*|\bUSD\s*)\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s*(?:USD|dollars?)\b")
+    destination = hint(r"\b(?:" + "|".join(COUNTRIES) + r"|US-[A-Z]{2}|Canada|Germany|China|Spain|UK)\b")
+    delivery = hint(r"\b(?:cash pick[ -]?up|cash|bank (?:deposit|transfer|account)|mobile (?:money|wallet)|"
+                    r"wallet|home delivery|debit card|credit card|ACH|UPI|GCash)\b")
+    print("\nReview request")
+    if previous:
+        print("Earlier questions", json.dumps(previous, ensure_ascii=False))
+    print("Question", json.dumps(question, ensure_ascii=False))
+    print(f"Transfer amount  {amount}\nDestination country  {destination}\nDelivery method  {delivery}")
+    print("Data sources  Reminx quotes, price history, exchange rates, network fees and bank estimates.")
+    print("Anthropic receives the question, conversation history and tool results. "
+          "Reminx receives lookup parameters. An alert needs separate approval.")
+    while True:
+        try:
+            decision = input("Decision (approve / refuse / defer): ").strip().lower()
+        except (KeyboardInterrupt, EOFError):
+            return "refuse"
+        if decision in DECISIONS:
+            return decision
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Reminx agent (read-only).")
+    parser = argparse.ArgumentParser(description="Reminx comparisons and human-approved price alerts.")
     parser.add_argument("--ask", action="append", help="Ask this question (repeat for a follow-up), then exit.")
     parser.add_argument("--model", help="Claude model id. Default: REMINX_AGENT_MODEL or claude-haiku-5-5.")
     parser.add_argument("--effort", default="medium", choices=["low", "medium", "high"])
@@ -101,8 +134,20 @@ def main(argv: list[str] | None = None) -> int:
     total = Usage()
     asked = 0
 
+    previous: list[str] = []
+    deferred: list[str] = []
+
     def handle(question: str) -> None:
         nonlocal asked
+        decision = review_question(question, previous)
+        if decision == "defer":
+            deferred.append(question)
+            print("Deferred for this session. Type /review to review it again.")
+            return
+        if decision != "approve":
+            print("Cancelled.")
+            return
+        previous.append(question)
         ans = ask_once(agent, question)
         asked += 1
         if ans is None:
@@ -121,11 +166,17 @@ def main(argv: list[str] | None = None) -> int:
         for q in args.ask:
             print(f"\n> {q}")
             handle(q)
+        if deferred:
+            print("Review deferred requests before this command exits. Refuse to discard.")
+            for _ in range(len(deferred)):
+                handle(deferred.pop(0))
+            if deferred:
+                print("The session ended. Deferred questions were not sent or saved.")
         print(f"\nTotal: {asked} questions, ${total.cost_usd(model):.4f}")
         return 0
 
     mode = "price alerts on (human gate)" if alerts else "read-only"
-    print(f"Reminx agent ({model}). {mode}. /new starts again, /quit ends.")
+    print(f"Reminx agent ({model}). {mode}. /review resumes a deferred request, /new clears all, /quit ends.")
     while True:
         try:
             q = input("\n> ").strip()
@@ -138,12 +189,20 @@ def main(argv: list[str] | None = None) -> int:
             break
         if q == "/new":
             agent.messages.clear()
+            agent.last_compare = None
+            deferred.clear()
+            previous.clear()
             asked = 0
             print("New conversation.")
             continue
         if asked >= MAX_QUESTIONS:
             print(f"This conversation has {MAX_QUESTIONS} questions. Type /new to start again.")
             continue
+        if q == "/review":
+            if not deferred:
+                print("No deferred questions.")
+                continue
+            q = deferred.pop(0)
         handle(q)
     print(f"Total: ${total.cost_usd(model):.4f}")
     return 0

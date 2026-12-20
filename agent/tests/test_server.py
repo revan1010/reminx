@@ -170,7 +170,7 @@ def test_stream_tool_then_answer():
     assert r.headers["x-request-id"] == "req-abc_1"
     ev = events(r.text)
     kinds = [k for k, _ in ev]
-    assert kinds == ["tool", "tool", "text", "text", "done"]
+    assert kinds == ["tool", "tool", "text", "done"]
     assert ev[0][1] == {"name": "get_data_status", "status": "start"}
     assert ev[1][1] == {"name": "get_data_status", "status": "done"}
     assert "".join(d["text"] for k, d in ev if k == "text") == "Wise is best."

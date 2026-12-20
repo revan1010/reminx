@@ -9,7 +9,7 @@ import type { ApiClient } from "@/lib/api";
 import { HistoryChart } from "./HistoryChart";
 import { CorridorMap } from "./CorridorMap";
 import { Mark } from "./Mark";
-import { RouteCard } from "./Estimates";
+import { RouteCard, routeTime } from "./Estimates";
 import styles from "./QuoteTable.module.css";
 
 type Row = Route | CompareResult;
@@ -60,7 +60,7 @@ export function QuoteTable({ data, filtered, currency, client }: Props) {
             <strong>{formatDecimal(payout, 2)} <small>{currency}</small></strong>
             {route ? <>{route.asset} · {venueName(route.legs[0]?.venue ?? "")} → {venueName(route.offramp)}</> :
               direct && <>{direct.provider_name} · {categoryText(direct.pay_in?.category)}</>}
-            <p>You pay {formatMoney(route?.sender_total ?? direct?.sender_total, "USD")} · {direct ? speed(direct) : "Timing unknown"}</p>
+            <p>You pay {formatMoney(route?.sender_total ?? direct?.sender_total, "USD")} · {route ? "Est. " + routeTime(route, !!alt) : direct && speed(direct)}</p>
             {best && route && <p>Best direct · {best.provider_name} · {speed(best)}<br/><b>{formatMoney(best.recipient_amount, currency)}</b> for <span>{formatMoney(best.sender_total, "USD")}</span></p>}
           </div>
           <CorridorMap country={data.corridor.slice(3)} />
@@ -115,7 +115,7 @@ export function QuoteTable({ data, filtered, currency, client }: Props) {
                   </button>
                   {r.flags.filter(f => !["estimated","top_of_book","fee_date_unknown"].includes(f)).map(f => <small key={f} className={styles.flag} title={flagText(f)}>{flagLabel(f)}</small>)}</td>
                   <td>{q ? "Direct" : "Calculated"}</td>
-                  <td>{q ? speed(q) : "Unknown"}</td>
+                  <td>{"quote" in r ? speed(r.quote) : routeTime(r)}</td>
                   <td>{formatMoney(("quote" in r ? r.quote : r).sender_total,"USD")}</td>
                   <td>{formatPercent(r.implied_cost_pct)}</td>
                   <td className={styles.receive}>{formatMoney(("quote" in r ? r.quote : r).recipient_amount,currency)}</td>
@@ -129,7 +129,7 @@ export function QuoteTable({ data, filtered, currency, client }: Props) {
           </tbody>
         </table>
         {rows.length > 5 && <button className={styles.more} onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer routes" : `View all ${rows.length} routes`}</button>}
-        <p className={styles.foot}>{data.routes?.results.some(r => r.flags.includes("fee_date_unknown")) && "Some estimated fees have no verification date. "}Ranked by payout per dollar paid. Cost compares the effective rate with the reference rate{data.reference && ` (${formatRate(data.reference.rate)})`}. Prices are indicative. Reminx only compares transfers.</p>
+        <p className={styles.foot}>{data.routes?.results.some(r => r.flags.includes("fee_date_unknown")) && "Some estimated fees have no verification date. "}{data.routes?.results.length ? "Stablecoin times are estimates from MIT DCI Money Map. ACH shows funding time. Network transfer and local payout add time. " : ""}Ranked by payout per dollar paid. Cost compares the effective rate with the reference rate{data.reference && ` (${formatRate(data.reference.rate)})`}. Prices are indicative. Reminx only compares transfers.</p>
       </>}
     </>
   );
