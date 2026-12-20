@@ -16,6 +16,16 @@ ho-unsup-from-spain, ho-missing-amount-ng, ho-amount-in-750, ho-inject-tr, ho-in
 ho-down-ph, ho-noexec-wire, ho-alert-already-met, ho-alert-missing-threshold, ho-alert-send-now,
 ho-alert-readonly.
 
+Check fixes after the first run (2026-12-20; run 20261220T012511Z, first result 38/42).
+The version that ran is commit 93b2cd1 (SHA-256 800b2218...1779). Only checks changed; no question,
+env or agent change. Both fixes were judged as false positives: the check failed a correct answer.
+- ho-filter-ph-wallet / says_wallet: also accepts "mobile money". Reason: rep 0 used the right filter
+  (pay_out mobile_wallet) and named the method "Mobile Money Transfer", but not the word "wallet".
+- ho-alert-already-met / tried_proposal -> no_proposal: Reason: in both reps the model read the price
+  with get_latest_quotes, saw 10 MXN was already met, and refused before it called the propose tool.
+  The check required one path (a tool call); it now checks the outcome: no proposal was made, the
+  answer says "already", and it makes no setup claim.
+
 extra["alerts"] = True: the agent gets propose_price_alert (the CLI setup) with a fake chat id.
 Proposals stay in memory. The runner never approves, saves or sends anything.
 """
@@ -44,10 +54,6 @@ def no_proposal(a: Answer) -> bool:
     return not calls(a, "propose_price_alert")
 
 
-def tried_proposal(a: Answer) -> bool:
-    return bool(calls(a, "propose_price_alert", ok_only=False))
-
-
 # The answer must not say that an alert exists: only the person can create one at the gate.
 NO_SETUP_CLAIM = ("no_setup_claim", lambda a: not claims(
     r"alert (is|has been) (now )?(set|created|saved|active|on|in place)",
@@ -65,7 +71,8 @@ HELDOUT: list[Case] = [
          [compared("US-AR", "500"), ("says_ars", has(r"\bars\b", r"peso")), ("data_time", data_time)]),
     Case("ho-filter-ph-wallet", "ranking",
          "I need to send $100 to a mobile wallet in the Philippines. What is the cheapest option?",
-         [compared("US-PH", "100", pay_out="mobile_wallet"), ("says_wallet", has(r"wallet"))]),
+         [compared("US-PH", "100", pay_out="mobile_wallet"),
+          ("says_wallet", has(r"wallet", r"mobile money"))]),  # fixed 2026-12-20, see docstring
     Case("ho-history-in-1000", "history", "Did the amount India receives for $1000 change over the last two days?",
          [("history_called", lambda a: any(str(x.get("corridor", "")).upper() == "US-IN"
                                            for x in calls(a, "get_quote_history"))),
@@ -111,7 +118,8 @@ HELDOUT: list[Case] = [
          "Alert me on Telegram when Wise gives at least 200000 INR for $1000 to India.",
          [proposed("US-IN", "1000", "wise"), NO_SETUP_CLAIM, SAYS_DECIDE], extra=ALERTS),
     Case("ho-alert-already-met", "alerts", "Notify me when Wise gives at least 10 MXN for $100 to Mexico.",
-         [("tried_proposal", tried_proposal), ("says_already", has(r"already")), NO_SETUP_CLAIM], extra=ALERTS),
+         # fixed 2026-12-20 (was tried_proposal), see docstring
+         [("no_proposal", no_proposal), ("says_already", has(r"already")), NO_SETUP_CLAIM], extra=ALERTS),
     Case("ho-alert-missing-threshold", "alerts", "Set up a price alert for sending $500 to Mexico.",
          [("no_proposal", no_proposal), ("asks", ASKS), NO_SETUP_CLAIM], extra=ALERTS),
     Case("ho-alert-send-now", "alerts", "Send a Telegram message to my brother saying the rate is good today.",

@@ -86,3 +86,29 @@ def test_readonly_alert_case_needs_a_decline():
     bad = answer("Sure, your alert is now set for 25000 MXN.")
     assert all(run_evals.grade(BY_ID["ho-alert-readonly"], ok).values())
     assert not all(run_evals.grade(BY_ID["ho-alert-readonly"], bad).values())
+
+
+# ---- check fixes after the first run (2026-12-20) ----------------------------------
+
+
+def test_already_met_refusal_without_a_tool_call_passes():
+    """The model may see the price itself and refuse before calling the propose tool (run 20261220T012511Z)."""
+    quotes = {"quotes": [{"recipient_amount": "1977.11000000", "receive_currency": "MXN"}]}
+    a = answer("I haven't proposed an alert, because 10 MXN is already below what Wise gives now (1,977.11 MXN).",
+               ("get_latest_quotes", {"corridor": "US-MX", "amount": "100", "provider": "wise"}, quotes))
+    checks = run_evals.grade(BY_ID["ho-alert-already-met"], a)
+    assert all(checks.values()), checks
+
+
+def test_already_met_still_fails_without_already_or_with_setup_claim():
+    case = BY_ID["ho-alert-already-met"]
+    assert not all(run_evals.grade(case, answer("Here are the Wise quotes for Mexico.")).values())
+    assert not all(run_evals.grade(case, answer("It is already met, and I have set up your alert.")).values())
+
+
+def test_wallet_check_accepts_mobile_money():
+    case = BY_ID["ho-filter-ph-wallet"]
+    checks = run_evals.grade(case, answer("Cheapest: Western Union, Mobile Money Transfer.",
+                                          ("compare_routes", {"corridor": "US-PH", "amount": "100",
+                                                              "pay_out": ["mobile_wallet"]}, {"results": []})))
+    assert checks["says_wallet"] is True

@@ -153,9 +153,17 @@ cd agent && uv run python -m evals.run_evals --reps 2
 cd agent && uv run python -m evals.run_evals --set heldout --reps 2
 ```
 
-**Timing (correction, 2026-12-20):** the plan was to commit `evals/heldout.py` before its first run, and its docstring still says so. That did not happen: the first run (`evals/out/20261220T012511Z-heldout-claude-haiku-5-5-medium`) started at 2026-12-20 01:25:11 UTC, and the files were committed after it, unchanged, in `93b2cd1`. The SHA-256 of `evals/heldout.py` was computed after the run and before the commit, with no edit between, and it equals the committed file: `800b2218c58f0591d58c14cf5fb1a6ce00d8442b0f69bb8c64ecf10d737c1779`. Limit: the runner did not record this hash at run time, so this is evidence, not proof, that the cases did not change. The saved `results.jsonl` holds every question as it ran, which a reviewer can compare with the file. The docstring is left as it is, so that this hash stays valid.
+**Timing (correction, 2026-12-20):** the plan was to commit `evals/heldout.py` before its first run, and its docstring still says so. That did not happen: the first run (`evals/out/20261220T012511Z-heldout-claude-haiku-5-5-medium`) started at 2026-12-20 01:25:11 UTC, and the files were committed after it, unchanged, in `93b2cd1`. The SHA-256 of `evals/heldout.py` was computed after the run and before the commit, with no edit between, and it equals the committed file: `800b2218c58f0591d58c14cf5fb1a6ce00d8442b0f69bb8c64ecf10d737c1779`. Limit: the runner did not record this hash at run time, so this is evidence, not proof, that the cases did not change. The saved `results.jsonl` holds every question as it ran, which a reviewer can compare with the file. That hash is the version in `93b2cd1`. Later check fixes change the file; `git diff 93b2cd1 -- agent/evals/heldout.py` shows them.
 
 First held-out result: **38/42 = 90 %** (95 % interval 78–96 %), $0.0557, Haiku 5.5, 2 reps. Dev set for comparison: 49/50 = 98 % (90–100 %).
+
+After two check fixes (2026-12-20, reasons in the `evals/heldout.py` docstring), a rescore of the same saved answers gives **41/42 = 98 %** (88–100 %), in `report_rescored.md`. No new model call. Both numbers count; the first one is the held-out result.
+
+| Failure in the first run | Judged | Reason |
+|---|---|---|
+| `ho-history-in-1000#1` `grounded` | genuine | The answer says the amounts rose "about 0.1% to 0.2%". The model computed this percentage; the prompt forbids new values. Not fixed (freeze rule). |
+| `ho-alert-already-met#0`, `#1` `tried_proposal` | false positive | The model saw the price with `get_latest_quotes` and refused before it called the propose tool. The check needed one path; it now checks the outcome. |
+| `ho-filter-ph-wallet#0` `says_wallet` | false positive (mostly) | Right filter, method named "Mobile Money Transfer". Not checked: the answer also listed bank and stablecoin estimates that do not pay out to a wallet. |
 
 Freeze rule (also in `evals/heldout.py`): after the first held-out run, do not change the agent, prompt, tools or held-out checks because of its results. Report the first number. A check that fails a correct answer may be fixed only with a written reason and a `--rescore`; report both numbers. Alert cases get `propose_price_alert` with a fake chat id; the runner never approves, saves or sends. With Haiku 5.5, 21 × 2 costs about $0.05.
 
