@@ -96,6 +96,8 @@ cd agent && AGENT_TOKEN=<random> PORT=8090 uv run python -m reminx_agent.server
 | Tool HTTP timeout | 10 s | error result to the model |
 | Questions per chat | 20 | `/new` to start again |
 
+Grounding check: after each final answer, the loop checks that every number with a decimal point or a thousands comma is in a tool result of the conversation (`reminx_agent/grounding.py`). If not, one repair pass asks the model to answer again without those numbers; if they stay, the answer ends with a warning that lists them. The CLI stats line shows `check: ok / repaired / warning`. Whole numbers ("2%") are not checked. Details: `docs/final-project/controlled-failure.md`.
+
 If the Claude API fails (after the SDK's 2 retries), the chat prints the reason and a plain answer from `compare_routes` without AI text.
 
 ## Tests (free, offline)

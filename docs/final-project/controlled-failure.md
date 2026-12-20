@@ -60,8 +60,31 @@ The live trigger also ran before the prediction was committed: the owner ran it 
 
 ## 5. Recovery
 
-To fill in after the recovery is implemented and reviewed.
+Implemented 2026-12-20 by Claude, after commit `a3ebdd7` (prediction, triggers and results). **Owner review: not done yet.** The owner must read the diff and the runs below, then sign here or withhold.
+
+What changed:
+
+| File | Change |
+|---|---|
+| `agent/reminx_agent/grounding.py` | The number check moved here from `evals/grading.py`, unchanged. The eval check now calls it. Rescoring the saved dev and held-out runs gave the same reports. |
+| `agent/reminx_agent/loop.py` | After each final answer: check it against every tool result, tool error text and user text in the conversation. If numbers are flagged and a pass and 15 s are left: one repair pass (a message marked "[Reminx check, not from the user]" lists the numbers). If numbers are still flagged, or no pass or time is left: the answer gets a visible warning that lists them. `Answer.grounding` records first, repaired and final. |
+| `agent/reminx_agent/cli.py` | The stats line ends with `check: ok / repaired / warning`. |
+| `agent/reminx_agent/server.py` | The `done` event and the log line carry the check status and counts (not the numbers: answer text is never logged). |
+| `agent/evals/controlled_failure.py` | `--no-recovery` shows the old behavior; the summary shows the loop check. |
+
+Offline runs, SEEDED (scripted model, synthetic history), 2026-12-20:
+
+| Run | Folder (`agent/evals/out/`) | Shown to the user | Eval check on shown text | Passes |
+|---|---|---|---|---|
+| Recovery off | `controlled-failure-offline-norecovery-20261220T020340Z` | the answer with 117.49 and 0.13 | `117.49`, `0.13` | 2 |
+| Recovery on | `controlled-failure-offline-20261220T020340Z` | the scripted repaired answer ("Reminx does not give a percent change …") | nothing | 3 |
+
+Tests (offline): `tests/test_controlled_failure.py` (before, repaired, warning when the repair fails) and `tests/test_grounding_recovery.py` (no repair for a grounded answer, follow-ups may reuse earlier tool numbers, warning when no time or pass is left, the repair request is not treated as user numbers, check off). 225 tests pass.
 
 ## 6. What this does not show
 
-To fill in.
+- **The repair with a real model.** The repaired answer above is scripted. No live run has shown that Haiku 5.5 removes the numbers when asked. The live trigger produced no failure to repair (0/5).
+- **Integers.** The check does not see "2%" or "120 MXN" (P3). The recovery has the same blind spot.
+- **Numbers that are in the data but wrong in context.** A number copied from the wrong row passes the check.
+- **The web app while it streams.** The service streams the first answer as it is written. The final `done` event replaces it with the repaired or warned text, so the user sees the flagged numbers for a few seconds. The deployed service was not updated.
+- **Rate.** One seeded case and 5 live runs cannot give a failure rate. The evals saw 2 flagged answers in 92 (dev 50 + held-out 42).

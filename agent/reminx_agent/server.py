@@ -173,7 +173,10 @@ def create_app(*, token: str, model: str, budget: DailyBudget, claude: Any, remi
                      "tools": [c.name + (" (error)" if c.is_error else "") for c in ans.tool_calls],
                      "tokens": {"input": u.input, "output": u.output, "cache_write": u.cache_write,
                                 "cache_read": u.cache_read},
-                     "cost_usd": round(cost, 6), "seconds": round(ans.seconds, 2)}
+                     "cost_usd": round(cost, 6), "seconds": round(ans.seconds, 2),
+                     # Counts only: the flagged numbers come from the answer text, which is never logged.
+                     "grounding": {"status": ans.grounding.status, "first": len(ans.grounding.first),
+                                   "final": len(ans.grounding.final)}}
             record.update(outcome="answer", **stats)
             emit("done", {"text": ans.text, "model": model, "request_id": request_id, **stats})
         except Exception as e:  # a bug: say so, log the type only

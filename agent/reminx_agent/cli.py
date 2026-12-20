@@ -34,7 +34,7 @@ def stats_line(ans: Answer, model: str) -> str:
     tools = ", ".join(c.name + (" (error)" if c.is_error else "") for c in ans.tool_calls) or "none"
     return (f"[{model} | passes {ans.passes} | tools: {tools} | tokens in {u.input} + cache write "
             f"{u.cache_write} + cache read {u.cache_read}, out {u.output} | ${u.cost_usd(model):.4f} | "
-            f"{ans.seconds:.1f} s]")
+            f"{ans.seconds:.1f} s | check: {ans.grounding.status}]")
 
 
 def ask_once(agent: Agent, question: str) -> Answer | None:
