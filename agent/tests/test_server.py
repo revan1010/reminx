@@ -450,12 +450,41 @@ def test_history_chart_separates_methods_and_keeps_samples_out_of_prompt():
     assert "stablecoin_estimates" in prompt and "samples" not in prompt
 
 
-def test_comparison_differences_for_same_spend_only():
+def _same_spend_api() -> FakeAPI:
+    # Real bank rows use the requested amount as sender_total, like the quotes.
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/v1/compare":
+            raw = compare_response()
+            for b in raw["banks"]["results"]:
+                b["sender_total"] = "100.00000000"
+            return json_response(raw)
+        return json_response(STATUS)
+    return FakeAPI(handler)
+
+
+def _compare_rows(question: str) -> list[dict[str, Any]]:
     client, _ = make(StreamClaude([
         resp([tool_use("t1", "compare_routes", {"corridor":"US-MX","amount":"100"})], "tool_use"),
         resp([text("[compare]Options.")], "end_turn"),
-    ]))
-    result = events(chat(client, [{"role":"user","content":"I use Wise. Anything cheaper?"}]).text)[-1][1]
-    rows = result["comparison"]["rows"]
+    ]), api=_same_spend_api())
+    return events(chat(client, [{"role":"user","content":question}]).text)[-1][1]["comparison"]["rows"]
+
+
+def test_comparison_differences_for_same_spend_only():
+    rows = _compare_rows("I use Wise. Anything cheaper?")
     assert any(row.get("difference", {}).get("provider") == "Wise" for row in rows)
-    assert all("difference" not in r for r in rows if "bank_id" in r)
+    banks = [r for r in rows if "bank_id" in r]
+    assert banks and all("difference" not in r for r in banks)
+
+
+def test_comparison_difference_needs_whole_provider_name():
+    rows = _compare_rows("Otherwise, is anything cheaper?")
+    assert all("difference" not in r for r in rows)
+
+
+def test_web_history_tool_describes_selected_methods():
+    claude = StreamClaude([resp([text("[text]Hi.")], "end_turn")])
+    client, _ = make(claude)
+    chat(client, Q)
+    tool = next(t for t in claude.requests[-1]["tools"] if t["name"] == "get_quote_history")
+    assert "one selected method" in tool["description"] and "stablecoin_estimates" in tool["description"]

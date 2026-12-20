@@ -141,13 +141,17 @@ def visuals(client: ReminxClient, calls: list[ToolCall], question: str, answer: 
     comparison = comparison_cards(calls, view, focus)
     if comparison and comparison["view"] == "compare":
         rows = comparison["rows"]
+        # Whole words only, so that "otherwise" does not name Wise.
         named = {r["provider_name"] for r in rows if "provider_name" in r
-                 and r["provider_name"].casefold() in question.casefold()}
+                 and re.search(r"\b" + re.escape(r["provider_name"]) + r"\b", question, re.I)}
         if len(named) == 1:
             provider = named.pop()
             base = next(r for r in rows if r.get("provider_name") == provider)
             for row in rows:
-                if row is not base and Decimal(row["sender_total"]) == Decimal(base["sender_total"]):
+                # Bank payouts are estimates with a range. Do not show them as a difference.
+                if row is base or "bank_id" in row:
+                    continue
+                if Decimal(row["sender_total"]) == Decimal(base["sender_total"]):
                     difference = Decimal(row["recipient_amount"]) - Decimal(base["recipient_amount"])
                     row["difference"] = {"provider": provider, "amount": str(difference)}
     return comparison, None

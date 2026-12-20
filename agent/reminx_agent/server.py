@@ -33,6 +33,7 @@ from starlette.routing import Route
 
 from . import config
 from .fallback import claude_error_reason, find_request, plain_answer
+from .chart import web_tools
 from .loop import Agent
 from .views import presentation, visuals
 from .prompt import WEB_PROMPT
@@ -161,6 +162,7 @@ def create_app(*, token: str, model: str, budget: DailyBudget, claude: Any, remi
             agent = Agent(claude, reminx, model, on_event=forward)
             agent.system = WEB_PROMPT
             agent.web_charts = True
+            agent.tools = web_tools(agent.tools)
             agent.messages = [{"role": m["role"], "content": [{"type": "text", "text": m["content"]}]}
                               for m in msgs[:-1]]
             try:

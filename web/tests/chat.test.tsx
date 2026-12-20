@@ -301,6 +301,10 @@ it("keeps currency amounts concise without changing exchange rates", async () =>
   const {formatChatMoney} = await import("@/lib/format");
   expect(formatChatMoney("48,725.59925357 INR and $784.51247540 at 97.4512 INR/USD"))
     .toBe("48,725.60 INR and $784.51 at 97.4512 INR/USD");
+  expect(formatChatMoney("1 USD = 17.1234 MXN, so you get 1,712.3456 MXN"))
+    .toBe("1 USD = 17.1234 MXN, so you get 1,712.35 MXN");
+  expect(formatChatMoney("The rate is 17.1234 MXN per USD for $100.12345"))
+    .toBe("The rate is 17.1234 MXN per USD for $100.12");
 });
 
 it("shows historical peaks, a route toggle and a shorter time window", async () => {

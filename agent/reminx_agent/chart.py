@@ -7,6 +7,20 @@ from .tools import (ReminxClient, ToolError, _amount, _check_keys, _corridor, _h
                     _provider, trim_history)
 
 
+WEB_HISTORY_DESCRIPTION = (
+    "How payouts changed over the last hours for one corridor and amount. For up to 3 providers it returns "
+    "one selected method each (the best by latest effective rate): first, last, lowest and highest recipient "
+    "amount with times. It also returns stablecoin_estimates, replayed from historical exchange prices. "
+    "It does not return every method of a provider."
+)
+
+
+def web_tools(tools: list[dict]) -> list[dict]:
+    """The web chat answers get_quote_history with web_history. Describe that result."""
+    return [{**t, "description": WEB_HISTORY_DESCRIPTION} if t["name"] == "get_quote_history" else t
+            for t in tools]
+
+
 def web_history(client: ReminxClient, args: dict[str, Any], chart: dict,
                 now: datetime | None = None) -> dict:
     _check_keys(args, {"corridor", "amount", "provider", "hours"}, {"corridor", "amount"})

@@ -255,8 +255,19 @@ export function countryInSentence(code: string): string {
 }
 
 // Round prose amounts only. Keep dates, exchange rates, IDs and links intact.
+const CHAT_CURRENCIES = "USD|INR|MXN|PHP|BRL|NGN|IDR|TRY|ARS|DOP|GTQ";
+// Links and rates ("1 USD = 17.1234 MXN", "17.1234 MXN per USD", "INR/USD") are matched
+// without a captured amount, so they are returned unchanged.
+const CHAT_MONEY = new RegExp(
+  String.raw`https?:\/\/\S+` +
+  String.raw`|\b[\d,]+(?:\.\d+)?\s*(?:${CHAT_CURRENCIES})\s*=\s*[$₹]?[\d,]+(?:\.\d+)?(?:\s*(?:${CHAT_CURRENCIES}))?` +
+  String.raw`|\b[\d,]+(?:\.\d+)?\s+(?:${CHAT_CURRENCIES})\s+per\s+(?:${CHAT_CURRENCIES})\b` +
+  String.raw`|(?:[$₹]|\b(?:${CHAT_CURRENCIES})\s+)([\d,]+\.\d{3,})` +
+  String.raw`|\b([\d,]+\.\d{3,})(?=\s+(?:${CHAT_CURRENCIES})\b(?!\/))`,
+  "g");
+
 export function formatChatMoney(text:string) {
-  return text.replace(/https?:\/\/\S+|(?:[$₹]|\b(?:USD|INR|MXN|PHP|BRL|NGN|IDR|TRY|ARS|DOP|GTQ)\s+)([\d,]+\.\d{3,})|\b([\d,]+\.\d{3,})(?=\s+(?:USD|INR|MXN|PHP|BRL|NGN|IDR|TRY|ARS|DOP|GTQ)\b(?!\/))/g,
+  return text.replace(CHAT_MONEY,
     (match, prefixAmount, suffixAmount) => {
       const value = prefixAmount ?? suffixAmount;
       if (!value) return match;
