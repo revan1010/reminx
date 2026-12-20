@@ -19,6 +19,7 @@ export interface BookMarket {
 type Spec = {
   exchange: string;
   currencies: string[];
+  assets?: StablecoinAsset[];
   symbol(asset: BidAsset, ccy: string): string;
   url(symbol: string): string;
   read(json: unknown): { bids: BidLevel[]; timestamp: unknown };
@@ -92,6 +93,17 @@ const SPECS: Spec[] = [
       return { bids: parseBidLevels(p.bids, 'object', 'volume'), timestamp: p.timestamp };
     },
   },
+  {
+    exchange: 'quidax',
+    currencies: ['NGN'],
+    assets: ['USDT'],
+    symbol: (a, c) => lower(a + c),
+    url: (s) => `https://app.quidax.io/api/v1/markets/${s}/depth?limit=100`,
+    read: (j) => {
+      const data = record(record(j).data);
+      return { bids: parseBidLevels(data.bids, 'tuple'), timestamp: data.timestamp };
+    },
+  },
 ];
 
 const ASSETS: StablecoinAsset[] = ['USDC', 'USDT'];
@@ -104,9 +116,9 @@ function toMarket(s: Spec, asset: BidAsset, currency: string): BookMarket {
   };
 }
 
-/** 16 stablecoin order books: 7 exchanges, 8 currencies, 2 assets. Quidax is separate. */
+/** 17 stablecoin order books. Quidax has only a direct USDT market. */
 export const STABLECOIN_MARKETS: readonly BookMarket[] = SPECS.flatMap((s) =>
-  s.currencies.flatMap((currency) => ASSETS.map((asset) => toMarket(s, asset, currency))),
+  s.currencies.flatMap((currency) => (s.assets ?? ASSETS).map((asset) => toMarket(s, asset, currency))),
 );
 
 /**
@@ -115,7 +127,5 @@ export const STABLECOIN_MARKETS: readonly BookMarket[] = SPECS.flatMap((s) =>
  */
 export const ETH_MARKETS: readonly BookMarket[] = [toMarket(SPECS.find((s) => s.exchange === 'mercado_bitcoin')!, 'ETH', 'BRL')];
 
-/** 17 order-book requests. */
+/** 18 order-book requests. */
 export const BOOK_MARKETS: readonly BookMarket[] = [...STABLECOIN_MARKETS, ...ETH_MARKETS];
-
-export const QUIDAX_TICKERS_URL = 'https://app.quidax.io/api/v1/markets/tickers';

@@ -63,7 +63,7 @@ type OfframpFee struct {
 }
 
 // Bid is the newest exchange_bids row for one exchange, asset and currency.
-// A nil Depth means the exchange gives no depth (Quidax).
+// A nil Depth means the exchange gave no depth for that observation.
 type Bid struct {
 	ID         int64
 	Provider   string

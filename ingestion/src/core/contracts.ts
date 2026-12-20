@@ -120,7 +120,7 @@ export interface ExchangeBid {
   asset: BidAsset;
   quoteCurrency: string;
   marketSymbol: string;
-  priceType: 'best_bid' | 'derived_bid';
+  priceType: 'best_bid';
   bestBid: string;
   /** Visible bid depth in asset units; null = unknown. */
   bidDepthBase: string | null;

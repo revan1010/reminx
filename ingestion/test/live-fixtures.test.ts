@@ -82,7 +82,7 @@ describe('real Western Union response (2026-12-16)', async () => {
 
 describe('real fx responses (2026-12-16)', async () => {
   const { BOOK_MARKETS, STABLECOIN_MARKETS, ETH_MARKETS } = await import('../src/adapters/exchanges/markets.ts');
-  const { collectBook, collectQuidax } = await import('../src/adapters/exchanges/index.ts');
+  const { collectBook } = await import('../src/adapters/exchanges/index.ts');
   const { collectInterbank } = await import('../src/adapters/interbank/index.ts');
   const { FX_CURRENCIES } = await import('../src/adapters/fx-job.ts');
   const { Decimal } = await import('../src/core/decimal.ts');
@@ -96,7 +96,6 @@ describe('real fx responses (2026-12-16)', async () => {
 
   test('every endpoint has a live file', () => {
     for (const m of BOOK_MARKETS) assert.ok(liveOnly({ method: 'GET', url: m.url, endpoint: m.endpoint }), m.endpoint);
-    assert.ok(liveOnly({ method: 'GET', url: '', endpoint: 'quidax_tickers' }));
     assert.ok(liveOnly({ method: 'GET', url: '', endpoint: 'interbank_exchangerate_fun' }));
   });
 
@@ -112,6 +111,7 @@ describe('real fx responses (2026-12-16)', async () => {
   const NO_TS = new Set(['coins_pro', 'indodax']);
 
   for (const m of STABLECOIN_MARKETS) {
+    if (m.exchange === 'quidax') continue; // Recorded separately on December 20.
     test(`${m.endpoint}: a real book parses, and the best bid is within 15% of interbank`, async () => {
       const b = await collectBook(m, fxCtx);
       assert.ok(b.bidLevels! > 1);
@@ -143,12 +143,12 @@ describe('real fx responses (2026-12-16)', async () => {
     assert.ok(ethUsd.gt(500) && ethUsd.lt(10000), `ETH/USD ${ethUsd.toString()}`);
   });
 
-  test('Quidax: USDC = usdcusdt.buy × usdtngn.buy, exactly', async () => {
-    const { bids, warnings } = await collectQuidax(fxCtx);
-    assert.deepEqual(warnings, []);
-    assert.equal(bids.find((b) => b.asset === 'USDT')?.bestBid, '1502.14');
-    assert.equal(bids.find((b) => b.asset === 'USDC')?.bestBid, new Decimal('1.0009').mul('1502.14').toString());
-    assert.equal(bids[0]?.providerTimestamp?.toISOString(), '2026-12-16T04:46:03.000Z');
+  test('Quidax USDT-NGN depth from December 20 includes all visible bids', async () => {
+    const market = BOOK_MARKETS.find((m) => m.exchange === 'quidax')!;
+    const observed = new Date(1797784405000);
+    const b = await collectBook(market, { ...fxCtx, now: () => observed });
+    assert.deepEqual([b.bestBid, b.bidDepthBase, b.bidLevels], ['1447.51', '15868.2', 11]);
+    assert.deepEqual(b.providerTimestamp, observed);
   });
 });
 

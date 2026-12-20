@@ -35,7 +35,7 @@ No source has been called by Reminx yet. The request counts below are for one ho
 | 7d | Coins.ph Pro | → PHP | `api.pro.coins.ph/openapi/quote/v1/depth` | approved |
 | 7e | Indodax | → IDR | `indodax.com/api/depth/{pair}` | approved |
 | 7f | BtcTurk | → TRY | `api.btcturk.com/api/v2/orderbook` | approved |
-| 7g | Luno, Quidax | (in the code; corridor use to confirm) | `api.luno.com/api/1/orderbook_top`, `app.quidax.io/api/v1/markets/tickers` | approved |
+| 7g | Luno, Quidax | (in the code; corridor use to confirm) | `api.luno.com/api/1/orderbook_top`, `app.quidax.io/api/v1/markets/usdtngn/depth?limit=100` | approved |
 | 7h | Mercado Bitcoin | ETH → BRL (for ETH/USD = ETH-BRL bid ÷ interbank BRL; M4b) | `api.mercadobitcoin.net/api/v4/ETH-BRL/orderbook` | approved exchange; one recorded call 2026-12-16 21:07 UTC; in the code (M4b step 3), hourly after deploy (step 4) |
 
 About 14–16 requests per run (2 assets × 7 markets). Data: best bid, bid depth, timestamp.

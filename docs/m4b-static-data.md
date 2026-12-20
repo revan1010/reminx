@@ -39,7 +39,7 @@ Only the 6 chains that Reminx measures (`network_fee_observations`) are used. Ev
 | CoinDCX | INR | 0.50 | 0.09 GST (18 % of the fee) + 1.00 TDS | 0 | ₹100 | **2026-03-03** (Wayback) | coindcx.com/vip, api.coindcx.com/api/v1/currencies |
 | BtcTurk | TRY | 0.24 | 0 | 0 (FAST/EFT) | — | 2026-10-01 | kripto.btcturk.com/yardim/komisyonlar |
 | Luno | NGN | 0.10 | 0 | ₦537.50 (₦500 + 7.5 % VAT) | ₦1,500 | 2026-09-29 | guide.luno.com 14962563616157 |
-| Quidax | NGN | 0.10 per trade (USDC: 2 trades, USDC → USDT → NGN) | 0 | ₦200, + ₦50 stamp duty at ₦10,000 or more | — | 2026-10-02 | support.quidax.io 360016166012 |
+| Quidax | NGN | 0.10 (USDT only, one trade) | 0 | ₦200, + ₦50 stamp duty at ₦10,000 or more | — | 2026-10-02 | support.quidax.io 360016166012 |
 
 ## D. Chains per route (`ramp_chains`)
 
@@ -54,9 +54,9 @@ A chain is listed only if Coinbase can send the asset on it **and** the off-ramp
 | CoinDCX | US-IN | Ethereum | Ethereum | 2026-10-01 |
 | BtcTurk | US-TR | Ethereum, Solana | Ethereum | 2026-10-01 |
 | Luno | US-NG | Ethereum | Ethereum | 2026-10-01 |
-| Quidax | US-NG | Ethereum, Polygon, Solana | Polygon (from `crypto.json`) | 2026-10-05 (medium confidence) |
+| Quidax | US-NG | No direct USDC market | Polygon (from `crypto.json`) | 2026-10-05 (medium confidence) |
 
-Effect: USDC is free to send for every off-ramp except CoinDCX (US-IN) and Luno (US-NG), which take only Ethereum. US-NG still has a free USDC route through Quidax. USDT costs $0.02 (Polygon) where the off-ramp accepts Polygon. USDT pays Ethereum gas in US-IN, US-TR and Luno (US-NG).
+Effect: USDC is free to send for every off-ramp except CoinDCX (US-IN) and Luno (US-NG), which take only Ethereum. Luno is the only US-NG off-ramp for USDC. Quidax supplies direct USDT/NGN bids and visible depth. USDT costs $0.02 (Polygon) where the off-ramp accepts Polygon. USDT pays Ethereum gas in US-IN, US-TR and Luno (US-NG).
 
 ## E. Points for the owner
 
@@ -66,6 +66,6 @@ Effect: USDC is free to send for every off-ramp except CoinDCX (US-IN) and Luno 
 | E2 | Bitso MXN fee has no check date. CoinDCX fee is from a Wayback copy of 2026-03-03. | Use them, with `checked_on` = null (MXN) and 2026-03-03 (INR). The route gets the flag `fee_unknown_date` or an old date. |
 | E3 | `crypto.json` also gives USDT a "send fee" of 0.01 % (max $20) without a source. | Leave it out (no source). |
 | E4 | Luno shows ₦300 in its table and ₦500 in its text. | Use ₦500 + VAT (the higher value). |
-| E5 | Money Map marks Luno USDC as "not available" (thin book), and uses Quidax for USDC. | Do not hard-code this. Use both, and let the depth check (`insufficient_liquidity`) decide on each request. |
+| E5 | Money Map marks Luno USDC as "not available" (thin book), and uses Quidax for USDC. | Check Luno depth on each request. Quidax USDC cross rates were retired on 2026-12-20. Historical fee and chain rows remain in the database. |
 | E6 | Brazil: a central bank rule (Res. BCB 589) can stop banks from serving exchanges that are not authorized, from 2026-11-06. PIX access for Mercado Bitcoin is not checked after that date. | Keep the route, with a note. Check it before M6. |
 | E7 | US-GT and US-DO: no off-ramp. Money Map shows a "recipient holds USDC" route there. | No route (reason `no_offramp`). A "hold USDC" result is not comparable with a local-currency amount. |

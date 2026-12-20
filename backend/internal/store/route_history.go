@@ -21,7 +21,7 @@ func (s *Store) RouteObservations(ctx context.Context, corridor string, from, to
 	h.Bids, err = collect(ctx, s, `
  SELECT b.id,p.slug,b.asset,b.quote_currency,b.best_bid::text,b.bid_depth_base::text,b.observed_at
  FROM exchange_bids b JOIN providers p ON p.id=b.provider_id
- WHERE b.data_origin='live' AND b.observed_at >= $1 AND b.observed_at < $2
+ WHERE b.price_type='best_bid' AND b.data_origin='live' AND b.observed_at >= $1 AND b.observed_at < $2
  AND ((b.asset IN ('USDC','USDT') AND b.quote_currency=$3) OR (b.asset='ETH' AND b.quote_currency='BRL'))
  ORDER BY b.observed_at,b.id`, scanBid, from, to, d.DestinationCurrency)
 	if err != nil {

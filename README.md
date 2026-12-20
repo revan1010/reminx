@@ -119,7 +119,7 @@ Jobs:
 | `ingestion_errors` | Failures and rejected variants, with a category |
 | `quote_observations` | One row per run × request × payment variant. Money is `NUMERIC`. NULL means unknown. `amount_basis` says if the fee is inside the amount (Wise, `sender_total`) or on top (WU, `send_principal`). Do not compare these rows directly. |
 | `fx_reference_rates` | One row per run × source × currency (USD base). `is_fallback` = the daily fallback source was used. |
-| `exchange_bids` | One row per run × exchange × asset (USDC/USDT, and ETH for ETH-BRL) × currency: best bid, visible depth, levels. Quidax USDC is a `derived_bid`. ETH-BRL (Mercado Bitcoin) gives ETH/USD = bid ÷ interbank BRL, for M4b. |
+| `exchange_bids` | One row per run × exchange × asset (USDC/USDT, and ETH for ETH-BRL) × currency: best bid, visible depth, levels. Quidax supplies only the direct USDT/NGN order book. Luno supplies both USDC/NGN and USDT/NGN. Route comparisons and history exclude legacy derived bids. ETH-BRL (Mercado Bitcoin) gives ETH/USD = bid ÷ interbank BRL, for M4b. |
 | `onramp_fees`, `send_fees`, `offramp_fees`, `ramp_chains` | M4b static route data (migration 0005): Coinbase on-ramp and send fees, off-ramp fees, and the chains each route can use. Hand-kept, with `checked_on` and `source` per row (`docs/m4b-static-data.md`). |
 | `network_fee_observations` | One row per run × chain × transfer kind. Fee in base units and native units. **No USD value** (no token price source). `is_complete = false` when an L2's L1 fee was missing. |
 

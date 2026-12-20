@@ -106,12 +106,30 @@ func TestRouteData(t *testing.T) {
 		t.Errorf("eth %+v", d.EthBRL)
 	}
 
-	// Quidax has one row per asset; Luno one row for both.
+	// Archived Quidax cross rates must never be ranked, even within the freshness window.
+	legacy := sd.bid("quidax", "USDC", "NGN", "1500", nil, "live", t0)
+	if _, err := pool.Exec(ctx, `UPDATE exchange_bids SET price_type='derived_bid' WHERE id=$1`, legacy); err != nil {
+		t.Fatal(err)
+	}
+	direct := sd.bid("quidax", "USDT", "NGN", "1499", s("1000"), "live", t0)
+	luno := sd.bid("luno", "USDC", "NGN", "1400", s("200"), "live", t0.Add(-time.Minute))
+	history, err := st.RouteObservations(ctx, "US-NG", since, t0.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range history.Bids {
+		if b.ID == legacy {
+			t.Fatal("derived Quidax bid in route history")
+		}
+	}
 	ng, err := st.RouteData(ctx, "US-NG", since)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ng.Offramp) != 3 || len(ng.Bids) != 0 || ng.Offramp[0].Provider != "luno" || ng.Offramp[1].Provider != "quidax" {
+	if len(ng.Bids) != 2 || ng.Bids[0].ID != luno || ng.Bids[1].ID != direct {
+		t.Errorf("NG bids %+v", ng.Bids)
+	}
+	if len(ng.Offramp) != 3 || ng.Offramp[0].Provider != "luno" || ng.Offramp[1].Provider != "quidax" {
 		t.Errorf("NG offramp %+v", ng.Offramp)
 	}
 

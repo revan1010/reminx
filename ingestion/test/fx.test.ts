@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { collectBook, collectQuidax } from '../src/adapters/exchanges/index.ts';
+import { collectBook } from '../src/adapters/exchanges/index.ts';
 import { BOOK_MARKETS } from '../src/adapters/exchanges/markets.ts';
 import { parseBidLevels, summarizeBook } from '../src/adapters/exchanges/parse.ts';
 import { FX_CURRENCIES, FX_JOB_KEY, fxFixtureResolver, fxTasks } from '../src/adapters/fx-job.ts';
@@ -98,9 +98,9 @@ describe('provider timestamps', () => {
 });
 
 describe('exchange parsers (synthetic payloads)', () => {
-  test('there are 17 order-book markets (16 stablecoin + ETH-BRL) with unique endpoints', () => {
-    assert.equal(BOOK_MARKETS.length, 17);
-    assert.equal(new Set(BOOK_MARKETS.map((m) => m.endpoint)).size, 17);
+  test('there are 18 order-book markets (17 stablecoin + ETH-BRL) with unique endpoints', () => {
+    assert.equal(BOOK_MARKETS.length, 18);
+    assert.equal(new Set(BOOK_MARKETS.map((m) => m.endpoint)).size, 18);
     assert.deepEqual(BOOK_MARKETS.filter((m) => m.asset === 'ETH').map((m) => [m.exchange, m.marketSymbol, m.url]),
       [['mercado_bitcoin', 'ETH-BRL', 'https://api.mercadobitcoin.net/api/v4/ETH-BRL/orderbook?limit=100']]);
   });
@@ -113,6 +113,7 @@ describe('exchange parsers (synthetic payloads)', () => {
     coins_pro_usdcphp: { bestBid: '57.942', depth: '1200', levels: 2, ts: null },
     indodax_usdtidr: { bestBid: '16484', depth: '4900.5', levels: 2, ts: null },
     btcturk_usdctry: { bestBid: '41.958', depth: '12002', levels: 2, ts: '2026-12-15T12:00:00.001Z' },
+    quidax_usdtngn: { bestBid: '1448.5', depth: '302.75', levels: 2, ts: '2026-12-15T12:00:00.000Z' },
     luno_usdtngn: { bestBid: '1449', depth: '1518.54', levels: 2, ts: '2026-12-15T12:00:00.000Z' },
     mercado_bitcoin_eth_brl: { bestBid: '7800.5', depth: '3', levels: 2, ts: '2026-12-15T12:00:00.000Z' },
   };
@@ -134,25 +135,12 @@ describe('exchange parsers (synthetic payloads)', () => {
     assert.deepEqual(m.map((x) => x.marketSymbol), ['usd_mxn', 'usd_ars']);
   });
 
-  test('Quidax: USDT is a best bid; USDC is derived as usdcusdt × usdtngn, with no depth', async () => {
-    const { bids, warnings } = await collectQuidax(ctx(fixtureHttp()));
-    assert.deepEqual(warnings, []);
-    const usdt = bids.find((b) => b.asset === 'USDT')!;
-    const usdc = bids.find((b) => b.asset === 'USDC')!;
-    assert.deepEqual([usdt.bestBid, usdt.priceType, usdt.bidDepthBase], ['1448.5', 'best_bid', null]);
-    assert.deepEqual([usdc.bestBid, usdc.priceType, usdc.bidDepthBase], ['1447.77575', 'derived_bid', null]);
-  });
-
-  test('Quidax without usdcusdt stores USDT only, with a warning', async () => {
-    const http = createScriptedHttp({ quidax_tickers: [{ json: { data: { usdtngn: { ticker: { buy: '1500' } } } } }] });
-    const { bids, warnings } = await collectQuidax(ctx(http));
-    assert.deepEqual(bids.map((b) => b.asset), ['USDT']);
-    assert.equal(warnings.length, 1);
-  });
-
-  test('Quidax without usdtngn fails', async () => {
-    const http = createScriptedHttp({ quidax_tickers: [{ json: { data: {} } }] });
-    await assert.rejects(collectQuidax(ctx(http)), /no usdtngn buy price/);
+  test('Quidax requests only the direct USDT-NGN book and rejects empty bids', async () => {
+    const markets = BOOK_MARKETS.filter((m) => m.exchange === 'quidax');
+    assert.deepEqual(markets.map((m) => [m.asset, m.currency, m.url]),
+      [['USDT', 'NGN', 'https://app.quidax.io/api/v1/markets/usdtngn/depth?limit=100']]);
+    const http = createScriptedHttp({ quidax_usdtngn: [{ json: { data: { bids: [] } } }] });
+    await assert.rejects(collectBook(markets[0]!, ctx(http)), /no valid bids/);
   });
 });
 
@@ -203,17 +191,17 @@ describe('interbank', () => {
 });
 
 describe('fx job with PGlite', () => {
-  test('a fixture run stores 10 rates and 19 bids (18 stablecoin + 1 ETH), all labelled fixture', async () => {
+  test('a fixture run stores 10 rates and 18 bids (17 stablecoin + 1 ETH), all labelled fixture', async () => {
     const db = await createTestDb();
     try {
       const s = await fxRun(db, fixtureHttp());
       assert.equal(s.status, 'success');
-      assert.equal(s.counters.requestsMade, 19); // 1 interbank + 17 books + 1 Quidax
-      assert.equal(s.counters.quotesStored, 29);
+      assert.equal(s.counters.requestsMade, 19); // 1 interbank + 18 books
+      assert.equal(s.counters.quotesStored, 28);
       assert.equal(await count(db, 'SELECT 1 FROM fx_reference_rates WHERE is_fallback = false'), 10);
-      assert.equal(await count(db, 'SELECT 1 FROM exchange_bids'), 19);
+      assert.equal(await count(db, 'SELECT 1 FROM exchange_bids'), 18);
       assert.equal(await count(db, "SELECT 1 FROM exchange_bids WHERE asset = 'ETH' AND quote_currency = 'BRL' AND market_symbol = 'ETH-BRL'"), 1);
-      assert.equal(await count(db, "SELECT 1 FROM exchange_bids WHERE price_type = 'derived_bid'"), 1);
+      assert.equal(await count(db, "SELECT 1 FROM exchange_bids WHERE price_type = 'derived_bid'"), 0);
       assert.equal(await count(db, "SELECT 1 FROM exchange_bids WHERE data_origin <> 'fixture' OR source_ref NOT LIKE 'fixture://%'"), 0);
       assert.equal(await count(db, "SELECT 1 FROM ingestion_runs WHERE job_key = 'fx' AND status = 'success'"), 1);
       const row = (await db.query<Record<string, string>>(
@@ -235,7 +223,7 @@ describe('fx job with PGlite', () => {
       assert.equal(s.status, 'partial');
       assert.equal(http.endpoints.filter((e) => e.startsWith('bitso_')).length, 1); // the 3 other Bitso books are not sent
       assert.equal(s.counters.requestsMade, 16);
-      assert.equal(await count(db, 'SELECT 1 FROM exchange_bids'), 15);
+      assert.equal(await count(db, 'SELECT 1 FROM exchange_bids'), 14);
       assert.equal(await count(db, 'SELECT 1 FROM fx_reference_rates'), 10);
       const run = (await db.query<{ error_summary: string }>('SELECT error_summary FROM ingestion_runs')).rows[0]!;
       assert.match(run.error_summary, /stopped: blocked: .*group bitso; 3 task\(s\) skipped/);
@@ -264,7 +252,7 @@ describe('fx job with PGlite', () => {
       const again = await fxRun(db, fixtureHttp(), first.runId!);
       assert.equal(again.status, 'success');
       assert.equal(again.counters.quotesStored, 0);
-      assert.equal(await count(db, 'SELECT 1 FROM exchange_bids'), 19);
+      assert.equal(await count(db, 'SELECT 1 FROM exchange_bids'), 18);
       assert.equal(await count(db, 'SELECT 1 FROM fx_reference_rates'), 10);
     } finally {
       await db.close();

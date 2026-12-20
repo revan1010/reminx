@@ -107,7 +107,7 @@ func (s *Store) RouteData(ctx context.Context, corridor string, since time.Time)
 		WITH latest AS (
 			SELECT DISTINCT ON (b.provider_id, b.asset) b.*
 			  FROM exchange_bids b
-			 WHERE b.asset IN ('USDC','USDT') AND b.quote_currency = $1
+			 WHERE b.price_type = 'best_bid' AND b.asset IN ('USDC','USDT') AND b.quote_currency = $1
 			   AND b.data_origin = 'live' AND b.observed_at >= $2
 			 ORDER BY b.provider_id, b.asset, b.observed_at DESC, b.id DESC
 		)
