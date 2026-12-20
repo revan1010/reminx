@@ -78,7 +78,7 @@ def gate(proposals: list[Proposal], store: AlertStore, read: Callable[[str], str
             print(e)
             done.append("rejected")
             continue
-        print({"approve": f"Alert saved ({shown[:16]}). Run `python -m reminx_agent.alerts check` to check it.",
+        print({"approve": f"Alert saved ({shown[:16]}).",
                "refuse": "Refused. Nothing was saved.",
                "defer": "Deferred. Nothing was saved. Ask again later for a new proposal with fresh data."}[answer])
         done.append(answer)
@@ -113,7 +113,8 @@ def main(argv: list[str] | None = None) -> int:
         print(ans.text)
         print(stats_line(ans, model))
         if agent.proposals:
-            gate(agent.proposals, store)
+            if "approve" in gate(agent.proposals, store):
+                print("Check alerts with: uv run python -m reminx_agent.alerts check")
             agent.proposals.clear()
 
     if args.ask:

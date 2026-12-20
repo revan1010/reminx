@@ -138,8 +138,13 @@ def _braces(s: str) -> str:
     return s.replace("{", "{{").replace("}", "}}")
 
 
-def build_proposal(client: ReminxClient, args: dict[str, Any], *, chat_id: str, now: datetime) -> Proposal:
-    """Check the input, read the current value from Reminx and build a proposal. No effect."""
+def build_proposal(client: ReminxClient, args: dict[str, Any], *, chat_id: str, now: datetime,
+                   label: str | None = None) -> Proposal:
+    """Check the input, read the current value from Reminx and build a proposal. No effect.
+
+    label (code only, never the model): for example "SEEDED DEMO". It goes into the proposal and at the
+    start of the message, so the hash covers it and the person sees it.
+    """
     if not chat_id:
         raise ToolError("Price alerts are not set up here (no Telegram chat). Tell the person.")
     _check_keys(args, {"corridor", "amount", "provider", "threshold", "pay_out"},
@@ -167,7 +172,8 @@ def build_proposal(client: ReminxClient, args: dict[str, Any], *, chat_id: str, 
         raise ToolError(f"The condition is already true now: {provider} gives {q['recipient_amount']} "
                         f"{q['receive_currency']}. No alert is needed.")
 
-    message = (f"Reminx price alert: {_braces(q['provider_name'])} now gives {{recipient_amount}} "
+    prefix = f"[{_braces(label)}] " if label else ""
+    message = (f"{prefix}Reminx price alert: {_braces(q['provider_name'])} now gives {{recipient_amount}} "
                f"{_braces(q['receive_currency'])} for {amount} USD ({corridor}"
                + (f", {pay_out}" if pay_out else "") + "). Quote {quote_id}, observed {observed_at}. "
                "Indicative price: it is not locked. Check with the provider before you send money.")
@@ -189,6 +195,8 @@ def build_proposal(client: ReminxClient, args: dict[str, Any], *, chat_id: str, 
         "created_at": now.isoformat(),
         "expires_at": (now + EXPIRY).isoformat(),
     }
+    if label:
+        data["label"] = label
     return Proposal(data)
 
 
@@ -198,7 +206,8 @@ def render(p: Proposal) -> str:
     c = d["condition"]
     return "\n".join([
         "=" * 72,
-        "PRICE ALERT PROPOSAL (nothing is saved or sent yet)",
+        "PRICE ALERT PROPOSAL (nothing is saved or sent yet)"
+        + (f"  ***** {d['label']} *****" if d.get("label") else ""),
         f"  When {d['provider']} gives >= {c['threshold']} {c['currency']} for {d['amount']} USD on {d['corridor']}"
         + (f" ({d['pay_out']})" if d["pay_out"] else ""),
         f"  Now: {d['current']['recipient_amount']} {c['currency']} (quote {d['current']['quote_id']}, "

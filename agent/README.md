@@ -55,6 +55,20 @@ Policy (`reminx_agent/policy.py`): the model gets only `read` tools, plus `propo
 
 Not done: the check runs only when you start it (no scheduler), and the agent is not told the decision in the next question.
 
+### Seeded demo (fixture prices, labeled)
+
+The gate refuses an alert that is already true, so a real price must change before a message goes out. The seeded demo shows the full path at once with **fixture prices** (`fixtures/demo/*.json`: 1977.11 → 1995.50 MXN, Wise, US-MX, $100, threshold 1990). No model is called. The proposal, its hash and the message all carry the label `SEEDED DEMO`. Real code: `build_proposal`, the gate prompt, `AlertStore`, `run_check`, the sender. State goes to `state/demo/`, apart from real alerts.
+
+```bash
+cd agent && uv run python -m reminx_agent.demo
+```
+
+```bash
+cd agent && uv run python -m reminx_agent.demo --send
+```
+
+The first command writes the message to `state/demo/outbox/` (dry run). The second sends it with Telegram, after you type `approve`. Tests: `tests/test_demo.py` (written after the demo code).
+
 ## Agent service (phase 2, `server.py`)
 
 Only the Go API calls it, on the Railway private network (plan: `docs/m5-plan.md` section 12). Local run:
