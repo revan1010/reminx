@@ -31,15 +31,22 @@ function intEnv(name: string, fallback: number, env: NodeJS.ProcessEnv): number 
   return n;
 }
 
+function listEnv(name: string, env: NodeJS.ProcessEnv): string[] {
+  return (env[name] ?? '').split(',').map((x) => x.trim().toLowerCase()).filter((x) => x !== '');
+}
+
 export interface RuntimeConfig extends RunConfig {
   databaseUrl: string | undefined;
   httpTimeoutMs: number;
+  /** Exchange slugs to leave out of the fx job (FX_SKIP_EXCHANGES, comma-separated). */
+  skipExchanges: readonly string[];
 }
 
 export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig {
   return {
     databaseUrl: env.DATABASE_URL,
     httpTimeoutMs: intEnv('HTTP_TIMEOUT_MS', 15_000, env),
+    skipExchanges: listEnv('FX_SKIP_EXCHANGES', env),
     maxAttempts: intEnv('MAX_ATTEMPTS', 3, env),
     baseDelayMs: intEnv('RETRY_BASE_DELAY_MS', 1_000, env),
     maxDelayMs: intEnv('RETRY_MAX_DELAY_MS', 30_000, env),

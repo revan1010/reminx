@@ -6,8 +6,12 @@
 //   node src/cli.ts collect --job fx --fixture
 //   node src/cli.ts collect --job network-fees --fixture
 //   add --record to a live run to save each response as test/fixtures/<dir>/live-<date>-*.json
+//   add --partial-ok to exit 0 on a partial run (for cron hosts that report any non-zero exit as a crash;
+//   the run status and its errors stay in ingest_runs)
 //
-// Exit codes: 0 success, 2 partial, 1 failed, 3 skipped (lock held), 64 usage error.
+// Environment: FX_SKIP_EXCHANGES=quidax,... removes those exchanges from the fx job.
+//
+// Exit codes: 0 success, 2 partial (0 with --partial-ok), 1 failed, 3 skipped (lock held), 64 usage error.
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +21,7 @@ import { createWesternUnionAdapter, wuFixtureFile } from './adapters/western-uni
 import { createWiseAdapter, wiseFixtureFile } from './adapters/wise/index.ts';
 import { FX_JOB_KEY, fxTasks } from './adapters/fx-job.ts';
 import { NETWORK_FEES_JOB_KEY, networkFeeTasks } from './adapters/network-fees/index.ts';
-import { AMOUNTS, CORRIDORS, WU_SENDER_STATE, corridorByCode, loadRuntimeConfig } from './config.ts';
+import { AMOUNTS, CORRIDORS, WU_SENDER_STATE, corridorByCode, loadRuntimeConfig, type RuntimeConfig } from './config.ts';
 import type { QuoteTask, RemittanceAdapter } from './core/contracts.ts';
 import { normalizeAmount } from './core/decimal.ts';
 import { createFixtureHttpClient, endpointFixtureResolver, type FixtureResolver } from './core/fixture-http.ts';
@@ -37,7 +41,7 @@ interface JobDef {
   resolver: (dir: string, mode: 'read' | 'record') => FixtureResolver;
   /** true: the job takes --corridor and --amount. */
   remittance: boolean;
-  run(common: Common, tasks: QuoteTask[]): Promise<RunSummary>;
+  run(common: Common, tasks: QuoteTask[], config: RuntimeConfig): Promise<RunSummary>;
 }
 
 const remittanceJob = (adapter: () => RemittanceAdapter, fixtureDir: string, resolver: FixtureResolver): JobDef => ({
@@ -54,7 +58,7 @@ const JOBS: Record<string, JobDef> = {
     fixtureDir: 'fx',
     resolver: endpointFixtureResolver,
     remittance: false,
-    run: (common) => runJob({ ...common, jobKey: FX_JOB_KEY, tasks: fxTasks() }),
+    run: (common, _tasks, config) => runJob({ ...common, jobKey: FX_JOB_KEY, tasks: fxTasks(config.skipExchanges) }),
   },
   [NETWORK_FEES_JOB_KEY]: {
     fixtureDir: 'network-fees',
@@ -65,6 +69,13 @@ const JOBS: Record<string, JobDef> = {
 };
 
 class UsageError extends Error {}
+
+/** The process exit code for a run status. `partialOk` maps partial to 0. */
+export function exitCodeFor(status: RunSummary['status'], partialOk = false): number {
+  if (status === 'skipped_locked') return EXIT.skipped;
+  if (status === 'partial') return partialOk ? EXIT.success : EXIT.partial;
+  return EXIT[status === 'running' ? 'failed' : status];
+}
 
 function codeVersion(): string {
   const sha = process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.GIT_COMMIT_SHA;
@@ -123,6 +134,7 @@ async function cmdCollect(args: string[]): Promise<number> {
       amount: { type: 'string' },
       'run-id': { type: 'string' },
       record: { type: 'boolean', default: false },
+      'partial-ok': { type: 'boolean', default: false },
     },
     strict: true,
   });
@@ -135,6 +147,14 @@ async function cmdCollect(args: string[]): Promise<number> {
   const config = loadRuntimeConfig();
   if (!job.remittance && (values.corridor || values.amount)) throw new UsageError(`--corridor and --amount do not apply to ${values.job}`);
   const tasks = job.remittance ? buildTasks(values.corridor, values.amount, values.fixture) : [];
+  if (values.job === FX_JOB_KEY) {
+    // Check FX_SKIP_EXCHANGES before any connection.
+    try {
+      fxTasks(config.skipExchanges);
+    } catch (err) {
+      throw new UsageError(err instanceof Error ? err.message : String(err));
+    }
+  }
   if (values.record && values.fixture) throw new UsageError('--record works only with --live');
   const dir = path.join(FIXTURES, job.fixtureDir);
   const live = createHttpClient({ timeoutMs: config.httpTimeoutMs });
@@ -145,18 +165,20 @@ async function cmdCollect(args: string[]): Promise<number> {
       : live;
 
   console.log(`job: ${values.job} | mode: ${values.fixture ? 'FIXTURE (not real data)' : 'LIVE'}${job.remittance ? ` | tasks: ${tasks.length}` : ''}`);
+  if (values.job === FX_JOB_KEY && config.skipExchanges.length > 0) console.log(`skipped exchanges (FX_SKIP_EXCHANGES): ${config.skipExchanges.join(', ')}`);
   const db = openDb(config.databaseUrl);
   try {
     const s = await job.run(
       { db, http, config, dataOrigin: values.fixture ? 'fixture' : 'live', codeVersion: codeVersion(), runId, log: (l) => console.log(`  ${l}`) },
       tasks,
+      config,
     );
     console.log(
       `run ${s.runId ?? '-'}: ${s.status} | requests ${s.counters.requestsMade} | stored ${s.counters.quotesStored} | ` +
         `rejected ${s.counters.quotesRejected} | errors ${s.counters.errorsCount}`,
     );
-    if (s.status === 'skipped_locked') return EXIT.skipped;
-    return EXIT[s.status === 'running' ? 'failed' : s.status];
+    if (s.status === 'partial' && values['partial-ok']) console.log('partial run: exit 0 because of --partial-ok');
+    return exitCodeFor(s.status, values['partial-ok']);
   } finally {
     await db.close();
   }

@@ -41,3 +41,25 @@ test('fx takes no --corridor or --amount', () => {
 test('network-fees takes no --corridor or --amount', () => {
   assert.equal(cli(['collect', '--job', 'network-fees', '--fixture', '--corridor', 'US-IN']).status, 64);
 });
+
+test('exit codes: partial is 2, or 0 with --partial-ok; failed stays 1', async () => {
+  const { exitCodeFor } = await import('../src/cli.ts');
+  assert.equal(exitCodeFor('success'), 0);
+  assert.equal(exitCodeFor('partial'), 2);
+  assert.equal(exitCodeFor('partial', true), 0);
+  assert.equal(exitCodeFor('failed', true), 1);
+  assert.equal(exitCodeFor('skipped_locked', true), 3);
+});
+
+test('--partial-ok is a known option', () => {
+  const r = cli(['collect', '--job', 'fx', '--fixture', '--partial-ok']);
+  assert.equal(r.status, 64);
+  assert.match(r.stderr, /DATABASE_URL is not set/); // not an unknown-option error
+});
+
+test('an unknown name in FX_SKIP_EXCHANGES is a usage error before any connection', () => {
+  const r = cli(['collect', '--job', 'fx', '--fixture'], { FX_SKIP_EXCHANGES: 'quidax,nope', DATABASE_URL: 'postgresql://x@127.0.0.1:1/x' });
+  assert.equal(r.status, 64);
+  assert.match(r.stderr, /unknown exchange\(s\): nope/);
+  assert.ok(!r.stdout.includes('database:'));
+});

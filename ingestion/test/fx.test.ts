@@ -6,6 +6,7 @@ import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { collectBook } from '../src/adapters/exchanges/index.ts';
+import { loadRuntimeConfig } from '../src/config.ts';
 import { BOOK_MARKETS } from '../src/adapters/exchanges/markets.ts';
 import { parseBidLevels, summarizeBook } from '../src/adapters/exchanges/parse.ts';
 import { FX_CURRENCIES, FX_JOB_KEY, fxFixtureResolver, fxTasks } from '../src/adapters/fx-job.ts';
@@ -272,5 +273,25 @@ describe('fx fixture resolver', () => {
     assert.equal(read(req('b')), 'live-20261216-b.json');
     assert.equal(read(req('c')), 'synthetic-c.json'); // missing; the client reports unsupported_route
     assert.equal(fxFixtureResolver(dir, 'record')(req('b')), 'synthetic-b.json');
+  });
+});
+
+describe('FX_SKIP_EXCHANGES', () => {
+  test('fxTasks leaves out every book of a skipped exchange', () => {
+    const all = fxTasks();
+    const some = fxTasks(['quidax']);
+    const quidaxBooks = BOOK_MARKETS.filter((m) => m.exchange === 'quidax').length;
+    assert.ok(quidaxBooks > 0);
+    assert.equal(some.length, all.length - quidaxBooks);
+    assert.ok(!some.some((t) => t.group === 'quidax'));
+  });
+
+  test('fxTasks rejects an unknown exchange name', () => {
+    assert.throws(() => fxTasks(['nope']), /unknown exchange\(s\): nope/);
+  });
+
+  test('loadRuntimeConfig reads a trimmed, lower-case list', () => {
+    assert.deepEqual(loadRuntimeConfig({ FX_SKIP_EXCHANGES: ' Quidax , luno,' }).skipExchanges, ['quidax', 'luno']);
+    assert.deepEqual(loadRuntimeConfig({}).skipExchanges, []);
   });
 });
